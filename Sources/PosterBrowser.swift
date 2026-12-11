@@ -1,4 +1,5 @@
 import AppKit
+import AudioToolbox
 import CoreText
 import Foundation
 
@@ -48,6 +49,14 @@ struct PosterBrowser {
         let filesKey = sessionKey + "-files"
 
         switch command {
+        case "selection-sound":
+            await playSelectionSound()
+            return [:]
+        case "list-selection-sound":
+            guard let selected = args.first?.nonEmpty,
+                  let previous = args.dropFirst().first?.nonEmpty, selected != previous else { return [:] }
+            await playSelectionSound(episode: true)
+            return [:]
         case "movie-artwork":
             let fields = Array(args)
             guard let card = decode(Card.self, fields.first),
@@ -145,7 +154,8 @@ struct PosterBrowser {
             return seriesFocus(target, sessionKey: sessionKey)
         case "episode-rail-begin", "episode-rail-load":
             let values = Array(args)
-            guard values.count == 8, let url = URL(string: values[0]), url.isFileURL,
+            let isBegin = command == "episode-rail-begin"
+            guard values.count == (isBegin ? 7 : 4), let url = URL(string: values[0]), url.isFileURL,
                   url.deletingLastPathComponent().resolvingSymlinksInPath().path == store.settings.cacheDirectory.resolvingSymlinksInPath().path,
                   let card = decode(Card.self, values[1]), card.media.type == .series,
                   let currentPage = try? store.cached(String.self, sessionKey + "-episode-page", lifetime: 86_400),
@@ -156,7 +166,7 @@ struct PosterBrowser {
                                                lifetime: 86_400),
                   rows.indices.contains(index), let entry = rows[index]["entry"],
                   let episode = decode(Episode.self, entry), episode.season == Int(values[3]) else { return [:] }
-            let phase = command == "episode-rail-begin" ? "begin" : "load"
+            let phase = isBegin ? "begin" : "load"
             switch action[0] {
             case "select":
                 let payload = phase == "begin" ? [values[1], entry, values[2]] : [values[1], entry]
@@ -170,8 +180,8 @@ struct PosterBrowser {
             case "focus-season", "focus-back":
                 return phase == "begin" ? seriesFocus(action[0] == "focus-season" ? "season" : "back") : [:]
             case "go-back":
-                guard phase == "begin" else { return [:] }
-                return await run(["back", session.uuidString, values[5], values[6], "series", values[4], values[7]])
+                guard isBegin else { return [:] }
+                return await run(["back", session.uuidString, values[4], values[5], "series", values[6], "false"])
             default:
                 return [:]
             }
@@ -282,6 +292,7 @@ struct PosterBrowser {
         default: key = sessionKey
         }
         do {
+            let soundKey = key + "-selection-sound"
             if command == "begin" {
                 let change = begin(request)
                 if !change.isEmpty {
@@ -300,7 +311,18 @@ struct PosterBrowser {
                         }
                     }
                     try store.cache(token, key)
-                    if request.scope == "title" { try store.cache(token, artworkKey) }
+                    if request.scope == "title" {
+                        try store.cache(token, artworkKey)
+                        if let index = Int(request.fields.dropFirst().first ?? ""),
+                           let previous = Int(request.fields.dropFirst(2).first ?? ""), index != previous {
+                            if store.settings.selectionSoundEnabled { try? store.cache(token, soundKey) }
+                        }
+                    } else if request.scope == "episode", store.settings.selectionSoundEnabled,
+                              let selected = decode(Episode.self, request.fields.dropFirst().first),
+                              let previous = decode(Episode.self, request.fields.dropFirst(2).first),
+                              selected.id != previous.id {
+                        try? store.cache(token, soundKey)
+                    }
                     if request.scope == "catalog", request.fields[3] == "feed", let feed = request.feed,
                        let data = try? JSONEncoder().encode(feed) { try? store.cache(data, feedKey) }
                     if request.scope == "zoom-catalog" {
@@ -314,7 +336,13 @@ struct PosterBrowser {
                 try await Task.sleep(for: .milliseconds(230))
                 guard pending(key, token) else { return [:] }
             }
+            let shouldPlaySound = store.settings.selectionSoundEnabled &&
+                ["title", "episode"].contains(request.scope) && pending(soundKey, token)
+            if shouldPlaySound { try? store.cache(Data(), soundKey) }
+            let isEpisode = request.scope == "episode"
+            async let sound: Void = shouldPlaySound ? playSelectionSound(episode: isEpisode) : ()
             let change = try await load(request, sessionKey: sessionKey)
+            await sound
             return pending(key, token) ? change : [:]
         } catch let error as PopcornError {
             return pending(key, token) ? failure(error.message, scope: request.scope) : [:]
@@ -728,7 +756,7 @@ struct PosterBrowser {
                         "placeholder": empty ? (entries.first?.title ?? "No streams") : ""],
             "status": streamStatus(message),
         ]
-        var output = update(fields, variables: ["downloadRevision": ""])
+        var output = update(fields, variables: ["downloadRevision": "", "activeSourceUID": rows.first?["uid"] ?? ""])
         if rows.contains(where: { row in tracked.contains { $0.1.sourceKey == row["sourceKey"] } }) {
             output["pulse"] = downloadPulse
         }
@@ -1130,7 +1158,9 @@ struct PosterBrowser {
             changes["movieFeedChoices"] = ["focus": true, "select": feed.rawValue,
                                           "data": ["type": "basic", "src": rows]]
         }
-        return update(changes, variables: browserFocusVariables(posters: false))
+        var variables = browserFocusVariables(posters: false)
+        variables[category ? "activeCategoryChoice" : "activeFeedChoice"] = category ? mode : feed.rawValue
+        return update(changes, variables: variables)
     }
 
     private func browseControlFocus(_ target: String?) -> UI {
@@ -1166,7 +1196,8 @@ struct PosterBrowser {
     private func posterKeys(_ index: Int, columns: Int, payloads: [String], captions: [PosterCaption]) -> [UI] {
         [("↑", "up"), ("↓", "down"), ("←", "left"), ("→", "right")].map { key, direction in
             let output: UI
-            if let next = BrowserZoom.move(index, direction: direction, columns: columns, count: payloads.count) {
+            let destination = BrowserZoom.move(index, direction: direction, columns: columns, count: payloads.count)
+            if let next = destination {
                 if next == index {
                     output = [:]
                 } else {
@@ -1181,8 +1212,30 @@ struct PosterBrowser {
             } else {
                 output = browserFocus("search", index: index)
             }
-            return ["shortcut": key, "action": ["type": "json", "src": output]]
+            let updateAction: UI = ["type": "json", "src": output]
+            if store.settings.selectionSoundEnabled, let next = destination, next != index {
+                let soundAction: UI = ["type": "script", "src": "run",
+                                       "args": ["ui", "selection-sound", "{var:session}"], "async": true]
+                return ["shortcut": key, "action": [updateAction, soundAction]]
+            }
+            return ["shortcut": key, "action": updateAction]
         }
+    }
+
+    private func playSelectionSound(episode: Bool = false) async {
+        guard store.settings.selectionSoundEnabled else { return }
+        let filename = episode ? "episode-selection-tick.wav" : "selection-tick.wav"
+        let sound = URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent()
+            .appendingPathComponent("Popped.alfredui")
+            .appendingPathComponent(filename)
+        var soundID: SystemSoundID = 0
+        guard AudioServicesCreateSystemSoundID(sound as CFURL, &soundID) == kAudioServicesNoError else { return }
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            AudioServicesPlaySystemSoundWithCompletion(soundID) {
+                continuation.resume()
+            }
+        }
+        AudioServicesDisposeSystemSoundID(soundID)
     }
 
     private func uiRequest(_ fields: [String]) -> [UI] {
@@ -1214,7 +1267,7 @@ struct PosterBrowser {
             "detailBack": ["background": categorySurface],
             "seasonChoices": ["constraints": seasonChoicesFrame(zoom: zoom),
                               "data": ["type": "basic", "src": menu], "select": fields[1], "focus": true],
-        ], variables: ["seasonOpen": "true"])
+        ], variables: ["seasonOpen": "true", "activeSeasonChoice": fields[1]])
     }
 
     private func liveEpisodeRailIsActive(_ sessionKey: String) -> Bool {
@@ -1254,7 +1307,7 @@ struct PosterBrowser {
             "sourceSeasonShortcutHint": ["hidden": !backToPreview],
             "detailBack": ["background": categorySurface,
                            "accessibility": ["label": backToPreview ? "Back to episode preview" : "Back to poster grid"],
-                           "tooltip": backToPreview ? "Return to episode preview (Esc)" : "Return to the poster grid (⌘[)"],
+                           "tooltip": backToPreview ? "Return to episode preview" : "Return to the poster grid"],
             "seasonOverlay": ["hidden": true],
         ]
     }

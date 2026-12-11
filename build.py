@@ -54,7 +54,7 @@ def workflow():
         }, 255, 62),
     ]
     return {
-        "name": "Popped", "bundleid": BUNDLE, "version": "2.2.97", "category": "Entertainment",
+        "name": "Popped", "bundleid": BUNDLE, "version": "2.2.98", "category": "Entertainment",
         "description": "Browse movie and series posters, choose episodes, and play streams inside a native Alfred UI.",
         "createdby": "Emilio Ayala", "disabled": False, "readme": re.sub(r"(?m)^.* <!-- GitHub preview -->\n\n", "", (ROOT / "README.md").read_text()),
         "userconfigurationconfig": [
@@ -79,6 +79,11 @@ def workflow():
                 "config": {"default": "magnifying_glass", "pairs": [
                     ["Magnifying Glass", "magnifying_glass"], ["Popcorn Kernel", "kernel"],
                 ]},
+            },
+            {
+                "variable": "selection_sound", "label": "Selection Sound", "type": "popupbutton",
+                "description": "Play a short sound when you move between posters or list items.",
+                "config": {"default": "off", "pairs": [["Off", "off"], ["On", "on"]]},
             },
         ],
         "objects": [{"uid": uid(key), "type": f"alfred.workflow.{kind}", "version": version, "config": config}
@@ -128,7 +133,10 @@ def build(output):
             for asset in (*LUCIDE_ASSETS, *FORMAT_ASSETS):
                 package.write(ROOT / "Assets" / asset, f"{UI_PACKAGE}/{asset}")
             package.write(ROOT / "Assets" / "lucide-license.txt", f"{UI_PACKAGE}/lucide-license.txt")
+            for asset in ("selection-tick.wav", "episode-selection-tick.wav"):
+                package.write(ROOT / "Assets" / asset, f"{UI_PACKAGE}/{asset}")
             package.write(ROOT / "episode-rail.html", f"{UI_PACKAGE}/episode-rail.html")
+            package.write(ROOT / "Assets" / "back-chevron.svg", f"{UI_PACKAGE}/back-chevron.svg")
             package.write(ROOT / "Assets" / "episode-watched.svg", f"{UI_PACKAGE}/episode-watched.svg")
             package.write(placeholder, f"{UI_PACKAGE}/{placeholder.name}")
             package.write(search_kernel, f"{UI_PACKAGE}/{search_kernel.name}")

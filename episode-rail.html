@@ -61,7 +61,6 @@ list.addEventListener('keydown', event => {
         },
         ArrowDown: () => select(selected + 1, true),
         ArrowLeft: () => report('go-back'),
-        ArrowRight: () => report('focus-season'),
         Enter: () => report('open-sources'),
         ' ': () => report('open-sources')
     }[event.key];

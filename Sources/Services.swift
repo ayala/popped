@@ -8,6 +8,7 @@ struct Settings {
     let alternatePlayer: String
     let tmdbToken: String
     let searchIcon: String
+    let selectionSoundEnabled: Bool
     let defaultMediaType: MediaType
     let dataDirectory: URL
     let cacheDirectory: URL
@@ -31,6 +32,7 @@ struct Settings {
         alternatePlayer = (env["alternate_player"] ?? "VLC").trimmingCharacters(in: .whitespacesAndNewlines)
         tmdbToken = env["tmdb_read_token"]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         searchIcon = env["search_icon"] == "kernel" ? "search-kernel.png" : "search.svg"
+        selectionSoundEnabled = env["selection_sound"] == "on"
         defaultMediaType = MediaType(rawValue: env["default_media_type"] ?? "") ?? .movie
         dataDirectory = path("alfred_workflow_data", fallback: "Library/Application Support/Alfred/Workflow Data")
         cacheDirectory = path("alfred_workflow_cache", fallback: "Library/Caches/com.runningwithcrayons.Alfred/Workflow Data")

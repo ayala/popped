@@ -65,6 +65,19 @@ def request(scope, *args):
     return [session_script("begin", scope, *args), session_script("load", scope, *args, background=True)]
 
 
+def list_tap(selected, previous):
+    return session_script("list-selection-sound", selected, previous, background=True)
+
+
+def track_list_selection(variable, selected):
+    previous = f"{variable}BeforeChange"
+    return [
+        {"type": "json", "variables": {previous: "{var:" + variable + "}"}, "src": {}},
+        {"type": "json", "variables": {variable: selected}, "src": {}},
+        list_tap("{var:" + variable + "}", "{var:" + previous + "}"),
+    ]
+
+
 def event(trigger, action):
     return {"triggers": trigger, "action": action}
 
@@ -196,9 +209,16 @@ def category_dropdown():
     dismiss = category_action({"categoryOverlay": {"hidden": True}, "category": {"focus": True}})
     rows = []
     for index, (mode, name, asset) in enumerate(CATEGORIES):
-        activate = [dismiss, *browse_request("category", mode)]
-        previous = category_action(category_highlight(CATEGORIES[max(0, index - 1)][0]))
-        following = category_action(category_highlight(CATEGORIES[min(len(CATEGORIES) - 1, index + 1)][0]))
+        activate = [list_tap(mode, "{var:activeCategoryChoice}"), dismiss, *browse_request("category", mode)]
+
+        def move(target):
+            choice = CATEGORIES[target][0]
+            highlight = category_action(category_highlight(choice))
+            highlight["variables"] = {"activeCategoryChoice": choice}
+            return [highlight, list_tap(choice, mode)] if choice != mode else highlight
+
+        previous = move(max(0, index - 1))
+        following = move(min(len(CATEGORIES) - 1, index + 1))
         icon = {"type": "imageview", "id": f"categoryIcon-{mode}", "resize": "centre", "image": category_image(asset)}
         content = view("border", [
             region(icon, "left", {"width": 18}, left=11, right=8),
@@ -247,7 +267,8 @@ def movie_feed_dropdown():
                        behaviour={"selection": {"allowempty": False, "hover": True}},
                        autoadjustcontentinsets=False,
                        data={"type": "basic", "src": feed_rows(MOVIE_FEEDS)},
-                       events=[event(["actioned", "clicked"], select)],
+                       events=[event(["actioned", "clicked"], select),
+                               event("changed", track_list_selection("activeFeedChoice", "{value:self.selected.feed}"))],
                        accessibility={"label": "Browse lists"})
     choices["cell"]["init"]["movieFeedLabel.colour"] = "#F4F4F4"
     choices["cell"]["selected"] = {"movieFeedRow.background": "#FFFFFF", "movieFeedLabel.colour": "#000000"}
@@ -412,7 +433,7 @@ def season_picker(focus_episodes, focus_back):
         shortcut("↩", open_menu), shortcut("␣", open_menu),
         shortcut("↓", focus_episodes), shortcut("←", focus_back), shortcut("↑", focus_back),
         *tab_keys(focus_episodes), *tab_keys(focus_back, backwards=True),
-    ], enabled=False, accessibility={"label": "Select season"}, tooltip="Select season (⌘K)")
+    ], enabled=False, accessibility={"label": "Select season"}, tooltip="Select season")
     season_icon = category_image("film-season")
     icon = {"type": "imageview", "id": "seasonChoiceIcon", "resize": "centre",
             "image": season_icon, "opacity": SEASON_ICON_OPACITY}
@@ -421,7 +442,8 @@ def season_picker(focus_episodes, focus_back):
         region(picker_label("seasonChoiceText", colour="#F4F4F4"), "centre", right=8),
     ], id="seasonChoice", cornerradius=7)
     choices = dataview("seasonChoices", choice, PICKER_ROW_HEIGHT, spacing=3,
-                       events=[event("actioned", select)],
+                       events=[event("actioned", select),
+                               event("changed", track_list_selection("activeSeasonChoice", "{value:self.selected.number}"))],
                        accessibility={"label": "Available seasons"})
     choices["cell"]["init"].update({"seasonChoiceText.colour": "#F4F4F4",
                                     "seasonChoiceIcon.image": season_icon})
@@ -440,8 +462,7 @@ def season_picker(focus_episodes, focus_back):
                               "insets": {"top": 55}},
                  shortcuts=[shortcut("↑", function("seasonChoices", "selectup")),
                             shortcut("↓", function("seasonChoices", "selectdown")),
-                            shortcut("↩", select), shortcut("␣", select), shortcut("⎋", dismiss),
-                            shortcut("←", dismiss),
+                            shortcut("↩", select), shortcut("␣", select),
                             *tab_keys(dismiss), *tab_keys(dismiss, backwards=True)])
     outside = button("seasonDismiss", "", dismiss, bordered=False,
                      accessibility={"label": "Dismiss season menu"})
@@ -503,7 +524,7 @@ def detail():
     episodes["cell"]["selected"]["episodeFrost.opacity"] = 1
     episode_keys = view("stack", [episodes], shortcuts=[
         shortcut("↑", episode_up), shortcut("↓", function("episodes", "selectdown")),
-        shortcut("←", back), shortcut("→", focus_season), *tab_keys(focus_back, backwards=True),
+        shortcut("←", back), *tab_keys(focus_back, backwards=True),
         shortcut("↩", open_streams), shortcut("␣", open_streams), *tab_keys(focus_season),
     ])
     season_control, season_overlay = season_picker(focus_episodes, focus_back)
@@ -642,10 +663,9 @@ def detail():
                        menu=[{"text": "Play", "action": activate},
                              {"text": "Download to Downloads", "action": download},
                              {"text": "Copy URL", "action": copy}],
-                       events=[event("actioned", activate), event("changed", {
-                           "type": "json", "variables": {"activeSourceUID": "{value:self.selected.sourceUID}"},
-                           "src": {},
-                       })], accessibility={"label": "Stream sources"})
+                       events=[event("actioned", activate),
+                               event("changed", track_list_selection("activeSourceUID", "{value:self.selected.sourceUID}"))],
+                       accessibility={"label": "Stream sources"})
     streams["cell"]["init"] = {"streamAccent.opacity": 0, "streamAccent.background": SELECTED,
                                "streamPlayIndicator.opacity": 0, "streamDownloadFill.image": None,
                                "streamDownloadTrack.opacity": 0, "streamDownloadState.text": "",
@@ -657,7 +677,7 @@ def detail():
                                    "streamDownloadButton.hidden": False}
     stream_keys = view("stack", [streams], shortcuts=[
         shortcut("↑", function("streams", "selectup")), shortcut("↓", function("streams", "selectdown")),
-        shortcut("←", back), shortcut("→", focus_season), shortcut("↩", activate), shortcut("⌘⇧↓", download),
+        shortcut("↩", activate), shortcut("⌘⇧↓", download),
     ])
     refresh = request("streams", "{var:card}", "{var:requestedEpisode}", "{var:detailLayer}")
     stream_panel = view("border", [
@@ -711,23 +731,21 @@ def detail():
     movie_surface = view("stack", [], id="movieSurface", hidden=True, background="#1B222440",
                          cornerradius=20, cliptobounds=True)
     back_icon = {"type": "imageview", "id": "backIcon", "resize": "centre",
-                 "contenttintcolour": "secondaryLabelColor",
-                 "image": {"type": "symbol", "src": "chevron.left", "size": {"width": 10}}}
+                 "image": {"type": "file", "src": "back-chevron.svg", "size": {"width": 10}}}
     forward = session_script("focus-detail", "{var:detailMode}", "{var:detailLayer}")
     back_button = view("stack", [back_icon], id="detailBack", focusable=True, vetomovablebybackground=True,
                        background=PICKER_SURFACE, cornerradius=9, events=[event("mousedown", back)],
-                       accessibility={"label": "Back to poster grid"}, tooltip="Return to the poster grid (⌘[)",
-                       shortcuts=[shortcut("↩", back), shortcut("←", back), shortcut("↓", forward), *tab_keys(forward)])
+                       accessibility={"label": "Back to poster grid"}, tooltip="Return to the poster grid",
+                       shortcuts=[shortcut("↩", back), shortcut("↓", forward), *tab_keys(forward)])
     back_button["constraints"] = {"position": "topleft", "size": {"width": 42, "height": 42}, "insets": {"top": 8}}
     series_navigation = view("stack", [episode_pane], id="seriesNavigation", hidden=True, cliptobounds=True)
     rail = {"type": "webkitview", "id": "liveEpisodeRail", "hidden": True,
             "events": [event("changed", [
                 session_script("episode-rail-begin", "{value:liveEpisodeRail.src}", "{var:card}",
-                               "{var:requestedEpisode}", "{var:seasonNumber}", "{var:detailLayer}",
-                               "{var:gridCount}", "{var:gridIndex}", "{var:seasonOpen}"),
+                               "{var:requestedEpisode}", "{var:seasonNumber}", "{var:gridCount}",
+                               "{var:gridIndex}", "{var:detailLayer}"),
                 session_script("episode-rail-load", "{value:liveEpisodeRail.src}", "{var:card}",
-                               "{var:requestedEpisode}", "{var:seasonNumber}", "{var:detailLayer}",
-                               "{var:gridCount}", "{var:gridIndex}", "{var:seasonOpen}", background=True),
+                               "{var:requestedEpisode}", "{var:seasonNumber}", background=True),
             ])]}
     sidebar = view("stack", [movie_panel, series_navigation, rail], id="detailSidebar", cliptobounds=True)
     body = view("border", [
@@ -736,9 +754,8 @@ def detail():
     ], id="detailBody", constraints={"insets": WINDOW_CONTENT_INSETS})
     season_overlay["constraints"] = {"insets": WINDOW_CONTENT_INSETS}
     return view("stack", [movie_surface, body, back_button, season_overlay], id="detail", hidden=True,
-        shortcuts=[shortcut("⌘[", back), shortcut("⎋", back), shortcut("⌘M", mark),
+        shortcuts=[shortcut("⌘M", mark),
                    shortcut("⌘L", session_script("back-to-search", "{var:gridCount}", "{var:gridIndex}")),
-                   shortcut("⌘K", focus_season),
                    shortcut("⌘T", session_script("movie-trailer", "{var:card}", background=True)),
                    shortcut("⌘↑", season_step("-1")), shortcut("⌘↓", season_step("1")),
                    *zoom_keys(lambda step: session_script("zoom-detail", "{var:zoom}", step,
@@ -756,7 +773,7 @@ def ui_definition(bundle):
             **{name: {"src": "variable", "scriptenv": True}
                for name in ("alfred_workflow_data", "alfred_workflow_cache",
                             "addon_manifest", "media_player", "alternate_player", "tmdb_read_token", "search_icon",
-                            "default_media_type")},
+                            "default_media_type", "selection_sound")},
         },
         "window": {
             "title": "Popped", "size": {"width": 936, "height": 590}, "padding": 0,

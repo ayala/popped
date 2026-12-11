@@ -422,8 +422,9 @@ def unpack(package_path, directory):
                                          f"{UI_PACKAGE}/poster-placeholder.png", f"{UI_PACKAGE}/keyboard.json",
                                          f"{UI_PACKAGE}/search-kernel.png",
                                          f"{UI_PACKAGE}/lucide-license.txt",
-                                         f"{UI_PACKAGE}/episode-rail.html",
-                                         f"{UI_PACKAGE}/episode-watched.svg",
+                                         f"{UI_PACKAGE}/episode-rail.html", f"{UI_PACKAGE}/selection-tick.wav",
+                                         f"{UI_PACKAGE}/episode-selection-tick.wav",
+                                         f"{UI_PACKAGE}/episode-watched.svg", f"{UI_PACKAGE}/back-chevron.svg",
                                          *(f"{UI_PACKAGE}/{asset}" for asset in (*LUCIDE_ASSETS, *FORMAT_ASSETS))}
         assert (package.getinfo("popcorn").external_attr >> 16) & stat.S_IXUSR
         assert (package.getinfo(f"{UI_PACKAGE}/run").external_attr >> 16) & stat.S_IXUSR
@@ -509,7 +510,7 @@ def ui_ids(output):
     return output["update"]["ids"]
 
 
-def assert_arrow_graph(response):
+def assert_arrow_graph(response, selection_sound=False):
     grid = response["replace"]["ids"]["posters"]
     tiles = grid["components"]
     cols, count = grid["cols"], len(tiles)
@@ -524,6 +525,12 @@ def assert_arrow_graph(response):
         }
         for key, target in expected.items():
             action = actions[key]
+            if selection_sound and target is not None and target != index:
+                action, sound = action
+                assert sound == {
+                    "type": "script", "src": "run", "async": True,
+                    "args": ["ui", "selection-sound", "{var:session}"],
+                }
             assert action["type"] == "json"
             change = action["src"]
             if target is None:
@@ -628,6 +635,10 @@ def check_native_fixture(app, event, requests):
     partial = app.ui("load", session, "catalog", "Partial", "movie", "0", "reset", "1")
     assert len(poster_rows(partial)) == 7
     assert_arrow_graph(partial)
+    app.env["selection_sound"] = "on"
+    with_sound = app.ui("load", session, "catalog", "Partial", "movie", "0", "reset", "1")
+    assert_arrow_graph(with_sound, selection_sound=True)
+    app.env.pop("selection_sound")
     assert partial["replace"]["ids"]["posters"]["components"][0]["components"][0]["border"] == {"width": "{var:gridBorderWidth}", "colour": "#FFFFFFCC"}
     category = app.ui("browser-focus", session, "category", "4")
     assert ui_ids(category)["category"]["focus"] is True
@@ -1247,10 +1258,14 @@ def main(offline, package_path):
         packaged = temp / "archive"
         info = unpack(package_path, packaged)
         assert {field["variable"] for field in info["userconfigurationconfig"]} == {
-            "addon_manifest", "media_player", "alternate_player", "tmdb_read_token", "search_icon", "default_media_type"
+            "addon_manifest", "media_player", "alternate_player", "tmdb_read_token", "search_icon", "default_media_type",
+            "selection_sound",
         }
         startup = next(field for field in info["userconfigurationconfig"] if field["variable"] == "default_media_type")
         assert startup["config"] == {"default": "movie", "pairs": [["Movies", "movie"], ["Series", "series"]]}
+        sound = info["userconfigurationconfig"][-1]
+        assert sound["variable"] == "selection_sound"
+        assert sound["config"] == {"default": "off", "pairs": [["Off", "off"], ["On", "on"]]}
         objects = {obj["uid"]: obj for obj in info["objects"]}
         assert set(objects) == {uid("popped-keyword"), uid("browser")}
         assert info["bundleid"] == "local.alfred.popcorn"
@@ -1262,6 +1277,7 @@ def main(offline, package_path):
         layout = json.loads((packaged / UI_PACKAGE / "ui.json").read_text())
         assert layout["bundleid"] == info["bundleid"] and layout["window"]["blur"] is True
         assert layout["window"]["borderless"] is True and layout["window"]["root"]["background"] is None
+        assert layout["variablesconfig"]["selection_sound"] == {"src": "variable", "scriptenv": True}
         assert layout["variablesconfig"]["default_media_type"] == {"src": "variable", "scriptenv": True}
         assert layout["variablesconfig"]["tmdb_read_token"] == {"src": "variable", "scriptenv": True}
         def components(node):
@@ -1306,7 +1322,7 @@ def main(offline, package_path):
         assert [part["id"] for part in ui["episodeHero"]["components"][:2]] == ["episodeThumb", "seriesPreviewWash"]
         assert any(binding["shortcut"] == "⌘R" for binding in ui["streamPanel"]["shortcuts"])
         assert ui["detailBack"]["focusable"] is True and ui["backIcon"]["type"] == "imageview"
-        assert ui["backIcon"]["image"]["src"] == "chevron.left"
+        assert ui["backIcon"]["image"] == {"type": "file", "src": "back-chevron.svg", "size": {"width": 10}}
         assert ui["detailBack"]["constraints"]["size"] == {"width": 42, "height": 42}
         assert {event["triggers"] for event in ui["episodes"]["events"]} == {"changed", "actioned"}
         assert ui["episodes"]["cell"]["root"]["components"][0]["constraints"]["insets"]["right"] == 8
@@ -1318,6 +1334,22 @@ def main(offline, package_path):
             assert browse_shortcuts[key] == ui[button_id]["events"][0]["action"]
         assert {"⌘[", "⌘]"}.isdisjoint(browse_shortcuts)
         assert browse_shortcuts["⌘K"] == ui["movieFeedPicker"]["events"][0]["action"]
+        detail_shortcuts = {binding["shortcut"] for binding in ui["detail"]["shortcuts"]}
+        assert detail_shortcuts.isdisjoint({"⌘[", "⎋", "⌘K"})
+        assert {"⌘↑", "⌘↓"} <= detail_shortcuts
+        for list_id in ("episodes", "streams"):
+            container = next(
+                node for node in components(layout["window"]["root"])
+                if any(child.get("id") == list_id for child in node.get("components", []))
+            )
+            list_shortcuts = {binding["shortcut"] for binding in container["shortcuts"]}
+            assert "→" not in list_shortcuts
+            assert ("←" in list_shortcuts) == (list_id == "episodes")
+            assert {"↑", "↓", "↩"} <= list_shortcuts
+        assert {entry["shortcut"] for entry in ui["seasonMenu"]["shortcuts"]}.isdisjoint({"⎋", "←"})
+        rail = (packaged / UI_PACKAGE / "episode-rail.html").read_text()
+        assert "ArrowLeft: () => report('go-back')" in rail and "ArrowRight:" not in rail
+        assert "focus-season" in rail and "focus-back" in rail
         assert ui["browseKeys"]["text"].startswith("⌘L Search   ·   ⌘↑/⌘↓ Switch Media")
         assert ui["historyBrowseKeys"]["text"] == ui["browseKeys"]["text"]
         browse_search = next(binding["action"] for binding in ui["browser"]["shortcuts"] if binding["shortcut"] == "⌘L")
@@ -1328,6 +1360,18 @@ def main(offline, package_path):
         assert ui["categoryMenu"]["constraints"]["size"]["width"] == ui["categoryGroup"]["constraints"]["size"]["width"]
         assert ui["browseKeys"]["opacity"] == 0.80 and ui["paging"].get("opacity", 1) == 1
         assert not {"play", "copy", "mark", "detailKeys"}.intersection(ui)
+        for control, variable in (("movieFeedChoices", "activeFeedChoice"),
+                                  ("seasonChoices", "activeSeasonChoice"),
+                                  ("streams", "activeSourceUID")):
+            actions = next(event["action"] for event in ui[control]["events"] if event["triggers"] == "changed")
+            assert actions[-1]["async"]
+            assert actions[-1]["args"] == [
+                "ui", "list-selection-sound", "{var:session}",
+                "{var:" + variable + "}", "{var:" + variable + "BeforeChange}",
+            ]
+        media_moves = {binding["shortcut"]: binding["action"] for binding in ui["categoryRow-movie"]["shortcuts"]}
+        assert media_moves["↓"][-1]["args"][-2:] == ["series", "movie"]
+        assert media_moves["↑"]["type"] == "json"
         assert [item["text"] for item in ui["streams"]["menu"]] == ["Play", "Download to Downloads", "Copy URL"]
         assert ui["streams"]["menu"][1]["action"][1]["async"] is True
         fields = {node.get("id"): node for node in components(ui["streams"]["cell"]["root"])}
