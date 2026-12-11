@@ -4,8 +4,6 @@
 
 Popped is a **[Stremio](https://stremio.zendesk.com/hc/en-us/articles/115003378251-What-is-Stremio) add-on browser for Alfred 6**, built with the Alfred UI Toolkit. Browse movies and series, then open streams from your configured Stremio add-on in your preferred player.
 
-![Popped browsing Popular Movies in the poster grid](Previews/popular-movies.png) <!-- GitHub preview -->
-
 ## Install and configure
 
 1. Download [**Popped.alfredworkflow**](https://github.com/ayala/popped/releases/latest/download/Popped.alfredworkflow), open it, and choose to update the workflow if Alfred already has it. The workflow requires Alfred 6 with Powerpack on macOS 13 or later. The package includes an Apple silicon and Intel executable.
@@ -24,6 +22,8 @@ The update uses the existing workflow bundle ID, manifest and player settings, a
 - Select a poster and press **Return** or click it. Movie sources appear alongside the artwork. In a series, open an episode to see its sources.
 - Select a source to reveal its Play and Download buttons. Downloads go to the Downloads folder. The row shows progress and the Download button becomes Cancel while it runs.
 - Recently Watched tracks the last 30 titles handed off to a player and remembers the most recently opened episode per series. Right-click a poster or press **Command–Delete** while it’s focused to remove it. Use **Manage History** to clear the list or reset episode marks. Right-click an episode to toggle its watched mark or mark the whole season watched.
+
+![Popped browsing Popular Movies in the poster grid](Previews/popular-movies.png) <!-- GitHub preview -->
 
 ### Keyboard controls
 
