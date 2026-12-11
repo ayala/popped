@@ -4,6 +4,7 @@ import argparse
 import json
 import plistlib
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 from uuid import NAMESPACE_DNS, uuid5
@@ -55,7 +56,7 @@ def workflow():
     return {
         "name": "Popped", "bundleid": BUNDLE, "version": "2.2.97", "category": "Entertainment",
         "description": "Browse movie and series posters, choose episodes, and play streams inside a native Alfred UI.",
-        "createdby": "Emilio Ayala", "disabled": False, "readme": (ROOT / "README.md").read_text().split("<!-- End GitHub preview -->", 1)[-1].lstrip("\n"),
+        "createdby": "Emilio Ayala", "disabled": False, "readme": re.sub(r"(?m)^.* <!-- GitHub preview -->\n\n", "", (ROOT / "README.md").read_text()),
         "userconfigurationconfig": [
             {
                 "variable": "default_media_type", "label": "Start In", "type": "popupbutton",

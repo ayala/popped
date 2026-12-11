@@ -1,12 +1,10 @@
-![Popped showing a movie poster next to its source list](Previews/movie-sources.png)
-
-![Popped browsing Popular Movies in the poster grid](Previews/popular-movies.png)
-
-<!-- End GitHub preview -->
+![Popped showing a movie poster next to its source list](Previews/movie-sources.png) <!-- GitHub preview -->
 
 # Popped for Alfred 6
 
-An Alfred 6 workflow built with the Alfred UI Toolkit. Browse a native poster grid, search movies and series, and pick episodes and streams in the same window.
+Popped is a **Stremio add-on browser for Alfred 6**, built with the Alfred UI Toolkit. Browse movies and series, then open streams from your configured Stremio add-on in your preferred player.
+
+![Popped browsing Popular Movies in the poster grid](Previews/popular-movies.png) <!-- GitHub preview -->
 
 ## Install and configure
 
