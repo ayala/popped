@@ -27,15 +27,57 @@ The update uses the existing workflow bundle ID, manifest and player settings, a
 
 ### Keyboard controls
 
-- Press **⌘L** to focus search from anywhere in the poster browser, including movie and series details. From details, it returns to the same browse page before focusing search. **⌘F** also focuses search in the poster grid. Press **→** from an empty search field to focus the category control. With text entered, **→** at the end of the query uses macOS Accessibility access for the caret handoff. **Tab** reaches the category control from search without that access.
-- In Browse, **⌘↑ / ⌘↓** cycle through Movies, Series, and Recently Watched. Press **Return** or **Space** on the category control to open its menu. Use **↑/↓** to move, **Return** to select, and **Escape** to close it.
-- Press **↓** from search or the closed category control to focus the poster grid. Use the arrow keys to move and **Return** to open a focused poster. **↑** from the top row returns to search. Use **⌘← / ⌘→** to change pages and **⌘Delete** on a focused Recently Watched poster to remove it.
-- In Series Details, **⌘↑ / ⌘↓** change seasons. Use **↑/↓** to preview episodes and **Return** to open the selected episode’s sources. Use **→** from Episodes or Sources, or press **⌘K**, to focus the Season picker. **Return** opens the picker, **↑/↓** move through seasons, and **Escape** or **←** closes it. **⌘M** toggles the current episode’s watched mark.
-- In Sources, use **↑/↓** to select a file, **Return** to play, **⌥Return** to copy its URL, and **⌘Return** for the alternate player. **⌘R** reloads sources and **⌘⇧↓** downloads the selected file.
-- In Movie Details, **⌘T** opens the YouTube trailer. If the catalog and TMDB have no trailer, it searches YouTube for the movie title, release year when available, and “trailer.”
-- With a TMDB key configured, click the chevron next to the Movies or Series heading or press **⌘K** to open the list picker. Movies offers Trending Movies, Now Playing, Popular, Top Rated, and Upcoming. Series offers Trending Series, Airing Today, On the Air, Popular, and Top Rated. Series playlists exclude News, Talk, and Game Shows when the catalog tags them. Title search still includes them. The menus use a frosted blur from the visible poster artwork. Use **↑/↓** to move, **Return** to choose, and **Escape** to close.
-- **Escape**, **⌘[**, or the Back control returns from episode sources to the episode preview, or from details to the poster grid. **←** also goes back from Sources.
-- **⌘+ / ⌘−** resize the whole Popped window within the available display area. **⌘=** also zooms in, and **⌘0** restores the default size. The poster grid reflows for each size.
+#### Browse
+
+| Shortcut | Action |
+| --- | --- |
+| **⌘L** | Focus search. From Details, return to the same browse page and focus search. |
+| **⌘F** | Focus search from the poster grid. |
+| **Tab** or **→** from Search | Focus the media picker. With a typed query, **→** works at the end of the text and requires macOS Accessibility access. |
+| **⌘↑ / ⌘↓** | Switch between Movies, Series, and Recently Watched. |
+| **Return** or **Space** on the media picker | Open the media menu. |
+| **⌘K** | Open the Movies or Series list picker when a TMDB key is configured. You can also click the chevron beside the list name. |
+| **↑ / ↓**, **Return**, **Escape** in an open menu | Move through options, choose one, or dismiss the menu. |
+| **↓** from Search or the closed media picker | Focus the poster grid. |
+| **Arrow keys** / **Return** in the grid | Move between posters or open the focused title. Press **↑** from the top row to return to Search. |
+| **⌘← / ⌘→** | Go to the previous or next page. |
+| **⌘Delete** in Recently Watched | Remove the focused title from history. |
+
+The Movies list picker offers Trending Movies, Now Playing, Popular, Top Rated, and Upcoming. The Series picker offers Trending Series, Airing Today, On the Air, Popular, and Top Rated. Series lists exclude titles tagged News, Talk, or Game Show. Title search still includes them. The menus use a frosted blur from the visible poster artwork.
+
+#### Details
+
+| Shortcut | Action |
+| --- | --- |
+| **⌘T** in Movie Details | Open the YouTube trailer. If the catalog and TMDB have no trailer, search YouTube for the title, release year when available, and “trailer.” |
+| **⌘↑ / ⌘↓** in Series Details | Change seasons. |
+| **↑ / ↓** in Episodes | Preview the previous or next episode. |
+| **Return** in Episodes | Open sources for the selected episode. |
+| **→** or **⌘K** in Episodes or Series Sources | Focus the Season picker. Press **Return** to open it, **↑ / ↓** to move, and **Escape** or **←** to close. |
+| **⌘M** | Toggle the current episode’s watched mark. |
+| **Escape** or **⌘[** | Return from Details to the poster grid. |
+
+#### Sources
+
+| Shortcut | Action |
+| --- | --- |
+| **↑ / ↓** | Select a source. |
+| **Return** | Play the selected source. |
+| **⌥Return** | Copy the source URL. |
+| **⌘Return** | Open in the alternate player. |
+| **⌘R** | Reload sources. |
+| **⌘⇧↓** | Download the selected source. |
+| **Escape**, **⌘[**, or **←** | Return to the episode preview for series or the poster grid for movies. |
+
+#### Window
+
+| Shortcut | Action |
+| --- | --- |
+| **⌘+** or **⌘=** | Zoom in. |
+| **⌘−** | Zoom out. |
+| **⌘0** | Restore the default window size. |
+
+Zoom resizes the whole Popped window within the available display area, and the poster grid reflows at each size.
 
 ## Artwork and playback
 
