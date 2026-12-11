@@ -40,14 +40,14 @@ The update uses the existing workflow bundle ID, manifest and player settings, a
 The Movies list picker offers Trending Movies, Now Playing, Popular, Top Rated, and Upcoming. The Series picker offers Trending Series, Airing Today, On the Air, Popular, and Top Rated. Series lists exclude titles tagged News, Talk, or Game Show.
 
 #### Details
-
+| | |
 | --- | --- |
 | **⌘ T** | Open the YouTube trailer in Movie Details |
 | **⌘ ↑ • ⌘ ↓** | Change seasons in Series Details |
 | **⌘ M** | Toggle the current episode’s watched mark |
 
 #### Sources
-
+| | |
 | --- | --- |
 | **⌥ Return** | Copy the source URL |
 | **⌘ Return** | Open in the alternate player |
@@ -55,7 +55,7 @@ The Movies list picker offers Trending Movies, Now Playing, Popular, Top Rated, 
 | **⌘ ⇧ ↓** | Download the selected source. |
 
 #### Window
-
+| | |
 | --- | --- |
 | **⌘ +** | Zoom in |
 | **⌘ −** | Zoom out |
