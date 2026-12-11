@@ -30,36 +30,36 @@ The update uses the existing workflow bundle ID, manifest and player settings, a
 #### Browse
 | | |
 | --- | --- |
-| **⌘ L** | Focus search from anywhere |
-| **⌘ F** | Focus search from the poster grid |
-| **⌘ ↑ • ⌘ ↓** | Switch between Movies, Series, and Recently Watched |
-| **⌘ K** | Open the Movies or Series list picker when a TMDB key is configured |
-| **⌘ ← • ⌘ →** | Go to the previous or next page |
-| **⌘ Del** | Remove the focused title from history in Recently Watched |
+| <kbd>⌘ L</kbd> | Focus search from anywhere |
+| <kbd>⌘ F</kbd> | Focus search from the poster grid |
+| <kbd>⌘ ↑</kbd> • <kbd>⌘ ↓</kbd> | Switch between Movies, Series, and Recently Watched |
+| <kbd>⌘ K</kbd> | Open the Movies or Series list picker when a TMDB key is configured |
+| <kbd>⌘ ←</kbd> • <kbd>⌘ →</kbd> | Go to the previous or next page |
+| <kbd>⌘ Del</kbd> | Remove the focused title from history in Recently Watched |
 
 The Movies list picker offers Trending Movies, Now Playing, Popular, Top Rated, and Upcoming. The Series picker offers Trending Series, Airing Today, On the Air, Popular, and Top Rated. Series lists exclude titles tagged News, Talk, or Game Show.
 
 #### Details
 | | |
 | --- | --- |
-| **⌘ T** | Open the YouTube trailer in Movie Details |
-| **⌘ ↑ • ⌘ ↓** | Change seasons in Series Details |
-| **⌘ M** | Toggle the current episode’s watched mark |
+| <kbd>⌘ T</kbd> | Open the YouTube trailer in Movie Details |
+| <kbd>⌘ ↑</kbd> • <kbd>⌘ ↓</kbd> | Change seasons in Series Details |
+| <kbd>⌘ M</kbd> | Toggle the current episode’s watched mark |
 
 #### Sources
 | | |
 | --- | --- |
-| **⌥ Return** | Copy the source URL |
-| **⌘ Return** | Open in the alternate player |
-| **⌘ R** | Reload sources |
-| **⌘ ⇧ ↓** | Download the selected source. |
+| <kbd>⌥ Return</kbd> | Copy the source URL |
+| <kbd>⌘ Return</kbd> | Open in the alternate player |
+| <kbd>⌘ R</kbd> | Reload sources |
+| <kbd>⌘ ⇧ ↓</kbd> | Download the selected source. |
 
 #### Window
 | | |
 | --- | --- |
-| **⌘ +** | Zoom in |
-| **⌘ −** | Zoom out |
-| **⌘ 0** | Restore the default window size |
+| <kbd>⌘ +</kbd> | Zoom in |
+| <kbd>⌘ −</kbd> | Zoom out |
+| <kbd>⌘ 0</kbd> | Restore the default window size |
 
 ## Artwork and playback
 
