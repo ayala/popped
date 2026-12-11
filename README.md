@@ -1,6 +1,6 @@
 ![Popped showing a movie poster next to its source list](Previews/movie-sources.png)
 
-![Popped showing a series poster, episode list, and sources](Previews/series-sources.png)
+![Popped browsing Popular Movies in the poster grid](Previews/poster-grid.png)
 
 <!-- End GitHub preview -->
 
