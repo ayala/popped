@@ -33,46 +33,37 @@ The update uses the existing workflow bundle ID, manifest and player settings, a
 | --- | --- |
 | **⌘ L** | Focus search from anywhere |
 | **⌘ F** | Focus search from the poster grid |
-| **⌘ ↑ / ⌘ ↓** | Switch between Movies, Series, and Recently Watched |
+| **⌘ ↑ • ⌘ ↓** | Switch between Movies, Series, and Recently Watched |
 | **⌘ K** | Open the Movies or Series list picker when a TMDB key is configured |
-| **⌘ ← / ⌘ →** | Go to the previous or next page |
-| **⌘ Del** Remove the focused title from history in Recently Watched |
+| **⌘ ← • ⌘ →** | Go to the previous or next page |
+| **⌘ Del** | Remove the focused title from history in Recently Watched |
 
-The Movies list picker offers Trending Movies, Now Playing, Popular, Top Rated, and Upcoming. The Series picker offers Trending Series, Airing Today, On the Air, Popular, and Top Rated. Series lists exclude titles tagged News, Talk, or Game Show. Title search still includes them. The menus use a frosted blur from the visible poster artwork.
+The Movies list picker offers Trending Movies, Now Playing, Popular, Top Rated, and Upcoming. The Series picker offers Trending Series, Airing Today, On the Air, Popular, and Top Rated. Series lists exclude titles tagged News, Talk, or Game Show.
 
 #### Details
 
 | Shortcut | Action |
 | --- | --- |
-| **⌘T** in Movie Details | Open the YouTube trailer. If the catalog and TMDB have no trailer, search YouTube for the title, release year when available, and “trailer.” |
-| **⌘↑ / ⌘↓** in Series Details | Change seasons. |
-| **↑ / ↓** in Episodes | Preview the previous or next episode. |
-| **Return** in Episodes | Open sources for the selected episode. |
-| **→** or **⌘K** in Episodes or Series Sources | Focus the Season picker. Press **Return** to open it, **↑ / ↓** to move, and **Escape** or **←** to close. |
-| **⌘M** | Toggle the current episode’s watched mark. |
-| **Escape** or **⌘[** | Return from Details to the poster grid. |
+| **⌘ T** | Open the YouTube trailer in Movie Details |
+| **⌘ ↑ • ⌘ ↓** | Change seasons in Series Details |
+| **⌘ M** | Toggle the current episode’s watched mark |
 
 #### Sources
 
 | Shortcut | Action |
 | --- | --- |
-| **↑ / ↓** | Select a source. |
-| **Return** | Play the selected source. |
-| **⌥Return** | Copy the source URL. |
-| **⌘Return** | Open in the alternate player. |
-| **⌘R** | Reload sources. |
-| **⌘⇧↓** | Download the selected source. |
-| **Escape**, **⌘[**, or **←** | Return to the episode preview for series or the poster grid for movies. |
+| **⌥ Return** | Copy the source URL |
+| **⌘ Return** | Open in the alternate player |
+| **⌘ R** | Reload sources |
+| **⌘ ⇧ ↓** | Download the selected source. |
 
 #### Window
 
 | Shortcut | Action |
 | --- | --- |
-| **⌘+** or **⌘=** | Zoom in. |
-| **⌘−** | Zoom out. |
-| **⌘0** | Restore the default window size. |
-
-Zoom resizes the whole Popped window within the available display area, and the poster grid reflows at each size.
+| **⌘ +** | Zoom in |
+| **⌘ −** | Zoom out |
+| **⌘ 0** | Restore the default window size |
 
 ## Artwork and playback
 
