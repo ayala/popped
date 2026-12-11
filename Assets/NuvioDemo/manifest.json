@@ -1,0 +1,13 @@
+{
+  "name": "Popped Sample Repository",
+  "version": "1.0.0",
+  "scrapers": [
+    {
+      "id": "popped-sample",
+      "name": "Nuvio Sample",
+      "filename": "providers/sample.js",
+      "supportedTypes": ["movie", "tv"],
+      "enabled": true
+    }
+  ]
+}

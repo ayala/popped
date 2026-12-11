@@ -184,8 +184,8 @@ struct Workflow {
             }
             if direct.isEmpty {
                 rows = [FilterItem("No direct streams available",
-                                   streams.isEmpty ? "The add-on returned no sources for this title." :
-                                    "The add-on returned sources that require a compatible Stremio client.")]
+                                   streams.isEmpty ? "The configured providers returned no sources for this title." :
+                                    "The configured providers returned sources that require a compatible player.")]
             } else {
                 let shown = direct.filter { matches([$0.0.label, $0.0.details ?? ""].joined(separator: " "), term) }
                 if shown.isEmpty {
@@ -197,7 +197,7 @@ struct Workflow {
                         if !settings.alternatePlayer.isEmpty && settings.alternatePlayer != settings.player {
                             modifiers["cmd"] = ("Open in \(settings.alternatePlayer)", .play(key, index, true))
                         }
-                        let subtitle = ["Open in \(settings.player)", entry.0.details].compactMap { $0 }.joined(separator: " · ")
+                        let subtitle = [entry.0.providerLabel, "Open in \(settings.player)", entry.0.details].compactMap { $0 }.joined(separator: " · ")
                         return FilterItem(entry.0.label, subtitle, .play(key, index, false), modifiers: modifiers,
                                           source: includeWatched ? nil : StreamPresentation(entry.0),
                                           sourceKey: includeWatched ? nil : downloadSourceKey(media: media, episode: episode, url: entry.1))
@@ -248,7 +248,9 @@ struct Workflow {
             guard !player.isEmpty, ticket.urls.indices.contains(index) else {
                 throw PopcornError("Reopen the stream list and select a player.")
             }
-            try system.play(ticket.urls[index], player)
+            let url = ticket.urls[index]
+            try system.play(url, player)
+            if url.absoluteString == NuvioRepository.sampleURL { return .done }
             do {
                 try store.recordPlayback(ticket)
             } catch {

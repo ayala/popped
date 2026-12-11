@@ -24,7 +24,7 @@ FORMAT_ASSETS = ("source-play.svg", "source-download.svg", "source-cancel.svg", 
     "1440p", "1080p", "720p", "480p", "360p", "web-dl", "sdr", "web-rip", "cam", "telesync", "unknown",
     "hdtv", "576p", "hlg", "bd-rip", "remux",
 )))
-PROGRAM = ("Models.swift", "StreamPresentation.swift", "StreamQualityArtwork.swift", "StreamMetadataArtwork.swift", "EpisodeStillArtwork.swift", "Services.swift", "Workflow.swift", "MovieHero.swift", "PosterArtwork.swift",
+PROGRAM = ("Models.swift", "StreamPresentation.swift", "StreamQualityArtwork.swift", "StreamMetadataArtwork.swift", "EpisodeStillArtwork.swift", "Services.swift", "Nuvio.swift", "Workflow.swift", "MovieHero.swift", "PosterArtwork.swift",
            "BrowserKeyboard.swift", "BrowseMenuArtwork.swift", "SourceDownload.swift", "PosterBrowser.swift", "main.swift")
 
 
@@ -61,29 +61,37 @@ def workflow():
         "userconfigurationconfig": [
             {
                 "variable": "default_media_type", "label": "Start In", "type": "popupbutton",
-                "description": "Choose which category Popped opens when you launch it.",
                 "config": {"default": "movie", "pairs": [["Movies", "movie"], ["Series", "series"]]},
             },
             field("addon_manifest", "Stremio Add-on Manifest",
-                  "Optional for browsing. Enter a trusted add-on manifest with direct stream URLs. Keep configured links private.",
+                  "Manifest URL for direct streams.",
                   "", "https://your-addon.example/manifest.json"),
-            field("media_player", "Default Media Player", "App name or absolute path to a macOS app.",
+            field("nuvio_repository", "Nuvio Repository",
+                  "HTTPS manifest URL or “sample”.",
+                  "", "https://example.com/manifest.json"),
+            field("nuvio_provider_ids", "Nuvio Provider IDs",
+                  "Blank uses the first enabled provider.",
+                  "", "Comma-separated IDs"),
+            field("nuvio_hosts", "Nuvio Provider Hosts",
+                  "Extra HTTPS hosts.",
+                  "", "Comma-separated hostnames"),
+            field("nuvio_real_debrid_key", "Real-Debrid API Key",
+                  "", "", "Optional · All-in-One Torrentio"),
+            field("media_player", "Default Media Player", "App name or path.",
                   "IINA", "IINA"),
-            field("alternate_player", "Alternate Media Player", "App to open with Command-Return. Clear to disable.",
+            field("alternate_player", "Alternate Media Player", "⌘↩ opens here. Blank disables.",
                   "VLC", "VLC"),
-            field("tmdb_read_token", "TMDB API Key or Read Access Token",
-                  "Optional. Paste either credential from your TMDB account to enable TMDB artwork.",
+            field("tmdb_read_token", "TMDB API Key",
+                  "Optional for artwork.",
                   "", "Paste your TMDB key or token"),
             {
                 "variable": "search_icon", "label": "Search field icon", "type": "popupbutton",
-                "description": "Choose the icon shown at the left of the search field.",
                 "config": {"default": "magnifying_glass", "pairs": [
                     ["Magnifying Glass", "magnifying_glass"], ["Popcorn Kernel", "kernel"],
                 ]},
             },
             {
                 "variable": "selection_sound", "label": "Selection Sound", "type": "popupbutton",
-                "description": "Play a short sound when you move between posters or list items.",
                 "config": {"default": "off", "pairs": [["Off", "off"], ["On", "on"]]},
             },
         ],
@@ -135,6 +143,8 @@ def build(output):
                 package.write(ROOT / "Assets" / asset, f"{UI_PACKAGE}/{asset}")
             package.write(ROOT / "Assets" / "lucide-license.txt", f"{UI_PACKAGE}/lucide-license.txt")
             for asset in ("selection-tick.wav", "episode-selection-tick.wav"):
+                package.write(ROOT / "Assets" / asset, f"{UI_PACKAGE}/{asset}")
+            for asset in ("NuvioDemo/manifest.json", "NuvioDemo/providers/sample.js"):
                 package.write(ROOT / "Assets" / asset, f"{UI_PACKAGE}/{asset}")
             package.write(ROOT / "episode-rail.html", f"{UI_PACKAGE}/episode-rail.html")
             package.write(ROOT / "Assets" / "back-chevron.svg", f"{UI_PACKAGE}/back-chevron.svg")

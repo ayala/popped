@@ -73,7 +73,8 @@ struct StreamPresentation {
         let head = detail.prefix { !Self.metadataMarkers.contains($0) && Self.countryCode($0) == nil }
         let fallback = Self.separate(String(head))
         let visibleName = hint.map(Self.separate) ?? fallback
-        filename = visibleName == quality ? "" : visibleName
+        filename = [stream.providerLabel, visibleName == quality ? nil : visibleName.nonEmpty]
+            .compactMap { $0 }.joined(separator: " · ")
     }
 
     private static func separate(_ value: String) -> String {

@@ -340,6 +340,16 @@ struct PosterArtwork {
         return id > 0 ? id : nil
     }
 
+    func nuvioSeriesID(_ media: Media) async -> Int? {
+        guard !settings.tmdbToken.isEmpty else { return nil }
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = 2.5
+        config.timeoutIntervalForResource = 3
+        let session = URLSession(configuration: config, delegate: ArtworkRedirects(), delegateQueue: nil)
+        defer { session.finishTasksAndInvalidate() }
+        return await seriesID(media, session: session)
+    }
+
     func episodeRuntime(_ episode: Episode?, in media: Media) async -> Int? {
         guard let episode, !settings.tmdbToken.isEmpty else { return nil }
         let config = URLSessionConfiguration.ephemeral

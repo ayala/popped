@@ -162,9 +162,26 @@ struct Stream: Decodable {
     let description: String?
     let url: String?
     let behaviorHints: BehaviorHints?
+    let headers: [String: String]?
+    private var provider: String? = nil
+
+    private enum CodingKeys: String, CodingKey {
+        case name, title, description, url, behaviorHints, headers
+    }
+
+    func from(_ provider: String, playbackURL: String? = nil) -> Stream {
+        var stream = Stream(name: name?.nonEmpty ?? provider, title: title, description: description,
+                            url: playbackURL ?? url,
+                            behaviorHints: behaviorHints, headers: headers)
+        stream.provider = provider
+        return stream
+    }
+
+    var providerLabel: String? { displayText(provider, limit: 85) }
 
     var directURL: URL? {
-        guard behaviorHints?.proxyHeaders?.request?.isEmpty != false,
+        guard headers?.isEmpty != false,
+              behaviorHints?.proxyHeaders?.request?.isEmpty != false,
               behaviorHints?.proxyHeaders?.response?.isEmpty != false,
               let url else { return nil }
         return webURL(url)

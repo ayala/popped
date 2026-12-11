@@ -4,6 +4,10 @@ import Foundation
 
 struct Settings {
     let manifest: String
+    let nuvioRepository: String
+    let nuvioProviderIDs: Set<String>
+    let nuvioHosts: [String]
+    let nuvioRealDebridKey: String
     let player: String
     let alternatePlayer: String
     let tmdbToken: String
@@ -28,6 +32,15 @@ struct Settings {
             return home.appendingPathComponent(fallback).appendingPathComponent(bundle)
         }
         manifest = env["addon_manifest"]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        nuvioRepository = env["nuvio_repository"]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        func list(_ key: String) -> [String] {
+            (env[key] ?? "").split(separator: ",").compactMap {
+                $0.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty
+            }
+        }
+        nuvioProviderIDs = Set(list("nuvio_provider_ids"))
+        nuvioHosts = list("nuvio_hosts").map { $0.lowercased() }
+        nuvioRealDebridKey = env["nuvio_real_debrid_key"]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         player = env["media_player"]?.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty ?? "IINA"
         alternatePlayer = (env["alternate_player"] ?? "VLC").trimmingCharacters(in: .whitespacesAndNewlines)
         tmdbToken = env["tmdb_read_token"]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -133,8 +146,41 @@ struct Client {
     }
 
     func streams(_ media: Media, episode: Episode?) async throws -> [Stream] {
+        guard !settings.nuvioRepository.isEmpty else { return try await stremioStreams(media, episode: episode) }
+        guard !settings.manifest.isEmpty else { return try await nuvioStreams(media, episode: episode) }
+        async let stremio = sourceResult { try await stremioStreams(media, episode: episode) }
+        async let nuvio = sourceResult { try await nuvioStreams(media, episode: episode) }
+        let (stremioResult, nuvioResult) = await (stremio, nuvio)
+        switch (stremioResult, nuvioResult) {
+        case (.success(let first), .success(let second)): return first.map { $0.from("Stremio") } + second
+        case (.success(let streams), .failure): return streams.map { $0.from("Stremio") }
+        case (.failure, .success(let streams)): return streams
+        case (.failure(let error), .failure): throw error
+        }
+    }
+
+    private func nuvioStreams(_ media: Media, episode: Episode?) async throws -> [Stream] {
+        let tmdbID: Int?
+        if let known = media.tmdbID {
+            tmdbID = known
+        } else if settings.nuvioRepository == "sample" {
+            tmdbID = nil
+        } else if media.type == .movie {
+            tmdbID = await movieMetadata(media).tmdbID
+        } else {
+            tmdbID = await PosterArtwork(store: store).nuvioSeriesID(media)
+        }
+        return try await NuvioRepository.streams(settings: settings, media: media, episode: episode, tmdbID: tmdbID)
+    }
+
+    private func sourceResult(_ load: () async throws -> [Stream]) async -> Result<[Stream], Error> {
+        do { return .success(try await load()) }
+        catch { return .failure(error) }
+    }
+
+    private func stremioStreams(_ media: Media, episode: Episode?) async throws -> [Stream] {
         guard let urls = addonURLs(settings.manifest, type: media.type, id: episode?.id ?? media.id) else {
-            throw PopcornError("Paste a Stremio manifest URL in Alfred’s Configure Workflow panel.")
+            throw PopcornError("Enter a Stremio add-on or Nuvio repository in Alfred’s Configure Workflow panel.")
         }
         if !store.hasValidManifest(settings.manifest) {
             let _: AddonManifest = try await fetch(urls.manifest, from: "Stremio add-on manifest")

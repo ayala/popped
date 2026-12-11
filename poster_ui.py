@@ -771,7 +771,8 @@ def ui_definition(bundle):
             **{name: {"src": "variable", "scriptenv": True}
                for name in ("alfred_workflow_data", "alfred_workflow_cache",
                             "addon_manifest", "media_player", "alternate_player", "tmdb_read_token", "search_icon",
-                            "default_media_type", "selection_sound")},
+                            "default_media_type", "selection_sound", "nuvio_repository", "nuvio_provider_ids",
+                            "nuvio_hosts", "nuvio_real_debrid_key")},
         },
         "window": {
             "title": "Popped", "size": {"width": 936, "height": 590}, "padding": 0,

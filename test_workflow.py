@@ -51,6 +51,35 @@ DETAIL_ONLY_ID = "tt0000999"
 TEST_MAIN = """
 import Foundation
 
+if CommandLine.arguments.dropFirst().first == NuvioWorker.command {
+    exit(NuvioWorker.serve() ? 0 : 1)
+}
+if CommandLine.arguments.dropFirst().first == "test-nuvio-torrentio" {
+    let placeholder = NuvioTorrentio.keyPlaceholder
+    let base = "https://torrentio.strem.fun/realdebrid=" + placeholder
+    let key = "test-token_123"
+    for path in ["/stream/movie/tt0013442.json", "/stream/series/tt0013442:2:3.json"] {
+        let url = URL(string: base + path)!
+        let resolved = NuvioTorrentio.authenticatedURL(url, key: key)
+        precondition(resolved?.absoluteString == "https://torrentio.strem.fun/realdebrid=" + key + path)
+        precondition(NuvioTorrentio.authenticatedURL(url, key: "../leak") == nil)
+        precondition(NuvioTorrentio.authenticatedURL(URL(string: base + path + "?extra=true")!, key: key) == nil)
+        precondition(NuvioTorrentio.authenticatedURL(URL(string: "https://example.org/realdebrid=" + placeholder + path)!, key: key) == nil)
+    }
+    let root = URL(string: "https://raw.githubusercontent.com/NuvioPlugin/All-in-One-Nuvio/main/")!
+    let manifest = root.appendingPathComponent("manifest.json")
+    precondition(NuvioTorrentio.matches(manifest, script: root.appendingPathComponent("providers/torrentio.js")))
+    precondition(!NuvioTorrentio.matches(manifest, script: URL(string: "https://example.org/torrentio.js")!))
+    let resource = "/" + String(repeating: "a", count: 40) + "/cached/0/Public%20Domain.mp4"
+    let path = "/resolve/realdebrid/" + placeholder + resource
+    let origin = "https://torrentio.strem.fun"
+    precondition(NuvioTorrentio.playbackURL(origin + path, key: key)?.absoluteString ==
+                 origin + "/resolve/realdebrid/" + key + resource)
+    precondition(NuvioTorrentio.playbackURL("https://example.org" + path, key: key) == nil)
+    precondition(NuvioTorrentio.playbackURL(origin + path + "?other=" + placeholder, key: key) == nil)
+    precondition(NuvioTorrentio.playbackURL(origin + path + "%2F..", key: key) == nil)
+    exit(0)
+}
 let env = ProcessInfo.processInfo.environment
 let actions = SystemActions(
     play: { url, player in
@@ -111,6 +140,36 @@ def fixture_server():
             pass
 
         def do_GET(self):
+            if self.path.startswith("/nuvio/"):
+                requests[self.path] += 1
+                base = f"http://127.0.0.1:{self.server.server_port}"
+                sample = "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4"
+                if self.path == "/nuvio/manifest.json":
+                    body = json.dumps({"scrapers": [
+                        {"id": "fixture", "filename": "provider.js", "name": "Fixture",
+                         "supportedTypes": ["movie", "tv"], "enabled": True},
+                        {"id": "unexpected", "filename": "unexpected.js", "name": "Unexpected",
+                         "supportedTypes": ["movie", "tv"], "enabled": False},
+                    ]})
+                elif self.path == "/nuvio/provider.js":
+                    body = f"""
+                        module.exports.getStreams = async (id, type, season, episode) => {{
+                            if (typeof process !== 'undefined' || typeof require !== 'undefined') return [];
+                            const response = await fetch('{base}/nuvio/video.json');
+                            const video = await response.json();
+                            return [{{title: type === 'tv' ? 'Episode ' + season + ':' + episode : 'Movie ' + id,
+                                      url: video.url}}];
+                        }};
+                    """
+                elif self.path == "/nuvio/video.json":
+                    body = json.dumps({"url": sample})
+                else:
+                    self.send_error(404)
+                    return
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(body.encode())
+                return
             if self.path.startswith("/tmdb/") and "&api_key=" in self.path:
                 self.path, api_key = self.path.rsplit("&api_key=", 1)
                 assert api_key == TMDB_API_KEY and self.headers.get("Authorization") is None
@@ -425,6 +484,8 @@ def unpack(package_path, directory):
                                          f"{UI_PACKAGE}/episode-rail.html", f"{UI_PACKAGE}/selection-tick.wav",
                                          f"{UI_PACKAGE}/episode-selection-tick.wav",
                                          f"{UI_PACKAGE}/episode-watched.svg", f"{UI_PACKAGE}/back-chevron.svg",
+                                         f"{UI_PACKAGE}/NuvioDemo/manifest.json",
+                                         f"{UI_PACKAGE}/NuvioDemo/providers/sample.js",
                                          *(f"{UI_PACKAGE}/{asset}" for asset in (*LUCIDE_ASSETS, *FORMAT_ASSETS))}
         assert (package.getinfo("popcorn").external_attr >> 16) & stat.S_IXUSR
         assert (package.getinfo(f"{UI_PACKAGE}/run").external_attr >> 16) & stat.S_IXUSR
@@ -1273,6 +1334,44 @@ def check_fixture(app, event, requests):
     print("PASS fixture manifest, URL encoding, stream filtering and expiry, player/copy handoffs, watch state, and failure handling")
 
 
+def check_nuvio_support(app, event, requests):
+    session = app.ui("init", "")["variables"]["session"]
+    sample = "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4"
+    movie = card_arg({"media": MOVIE})
+    series = card_arg({"media": SERIES})
+
+    def sources(scope, *args):
+        return ui_ids(ui_request(app, session, scope, *args))["streams"]["data"]["src"]
+
+    movie_sources = sources("title", movie)
+    clip = next(row for row in movie_sources if "Nuvio · Nuvio Sample" in row["streamFilename.text"])
+    assert any("Stremio" in row["streamFilename.text"] for row in movie_sources)
+    assert app.ui("play", session, clip["play"]) == {"finish": {}}
+    assert json.loads(event.read_text()) == ["play", "IINA", sample]
+
+    base = app.env["POPCORN_TEST_CATALOG"]
+    app.env["nuvio_repository"] = f"{base}/nuvio/manifest.json"
+    app.env["nuvio_provider_ids"] = "fixture"
+    movie_sources = sources("title", movie)
+    assert any("Nuvio · Fixture · Movie" in row["streamFilename.text"] for row in movie_sources)
+    assert any("Stremio" in row["streamFilename.text"] for row in movie_sources)
+    preview = ui_request(app, session, "title", series)
+    episode = preview["variables"]["requestedEpisode"]
+    episode_sources = sources("open-streams", series, episode)
+    clip = next(row for row in episode_sources if "Nuvio · Fixture · Episode 1:1" in row["streamFilename.text"])
+    assert app.ui("play", session, clip["play"]) == {"finish": {}}
+    assert json.loads(event.read_text()) == ["play", "IINA", sample]
+    assert requests["/nuvio/video.json"] == 2
+    assert requests["/nuvio/unexpected.js"] == 0
+
+    app.env["nuvio_repository"] = f"{base}/nuvio/missing.json"
+    assert all("Stremio" in row["streamFilename.text"] for row in sources("title", movie))
+    app.env["addon_manifest"] = f"{base}/nuvio/missing-stremio"
+    app.env["nuvio_repository"] = f"{base}/nuvio/manifest.json"
+    assert all("Nuvio · Fixture" in row["streamFilename.text"] for row in sources("title", movie))
+    print("PASS Nuvio repository, provider fetch, movie and episode playback handoffs, and Stremio failure isolation")
+
+
 def main(offline, package_path):
     with tempfile.TemporaryDirectory(prefix="popcorn-verification-") as directory:
         temp = Path(directory)
@@ -1280,10 +1379,14 @@ def main(offline, package_path):
         info = unpack(package_path, packaged)
         assert {field["variable"] for field in info["userconfigurationconfig"]} == {
             "addon_manifest", "media_player", "alternate_player", "tmdb_read_token", "search_icon", "default_media_type",
-            "selection_sound",
+            "selection_sound", "nuvio_repository", "nuvio_provider_ids", "nuvio_hosts", "nuvio_real_debrid_key",
         }
         startup = next(field for field in info["userconfigurationconfig"] if field["variable"] == "default_media_type")
         assert startup["config"] == {"default": "movie", "pairs": [["Movies", "movie"], ["Series", "series"]]}
+        nuvio = next(field for field in info["userconfigurationconfig"] if field["variable"] == "nuvio_repository")
+        assert nuvio["config"]["default"] == ""
+        debrid = next(field for field in info["userconfigurationconfig"] if field["variable"] == "nuvio_real_debrid_key")
+        assert debrid["config"]["default"] == ""
         sound = info["userconfigurationconfig"][-1]
         assert sound["variable"] == "selection_sound"
         assert sound["config"] == {"default": "off", "pairs": [["Off", "off"], ["On", "on"]]}
@@ -1298,6 +1401,8 @@ def main(offline, package_path):
         layout = json.loads((packaged / UI_PACKAGE / "ui.json").read_text())
         assert layout["bundleid"] == info["bundleid"] and layout["window"]["blur"] is True
         assert layout["window"]["borderless"] is True and layout["window"]["root"]["background"] is None
+        assert layout["variablesconfig"]["nuvio_repository"] == {"src": "variable", "scriptenv": True}
+        assert layout["variablesconfig"]["nuvio_real_debrid_key"] == {"src": "variable", "scriptenv": True}
         assert layout["variablesconfig"]["selection_sound"] == {"src": "variable", "scriptenv": True}
         assert layout["variablesconfig"]["default_media_type"] == {"src": "variable", "scriptenv": True}
         assert layout["variablesconfig"]["tmdb_read_token"] == {"src": "variable", "scriptenv": True}
@@ -1452,6 +1557,8 @@ def main(offline, package_path):
         main_file = harness / "main.swift"
         main_file.write_text(TEST_MAIN)
         compile_program(harness / "popcorn", platform.machine(), main=main_file)
+        subprocess.run([harness / "popcorn", "test-nuvio-torrentio"], check=True)
+        print("PASS Torrentio credential routing for movies and episodes")
         event = temp / "player-action.json"
         with fixture_server() as (base, requests):
             fixture = Alfred(harness, temp / "local",
@@ -1464,6 +1571,10 @@ def main(offline, package_path):
             check_native_fixture(browser, event, requests)
             feeds = Alfred(harness, temp / "feeds", POPCORN_TEST_CATALOG=base)
             check_movie_feeds(feeds, requests)
+            nuvio = Alfred(harness, temp / "nuvio", nuvio_repository="sample",
+                           addon_manifest=f"{base}{ADDON}/manifest.json?ticket={MARKER}",
+                           POPCORN_TEST_CATALOG=base, POPCORN_TEST_EVENT=str(event))
+            check_nuvio_support(nuvio, event, requests)
 
 
 if __name__ == "__main__":
