@@ -31,17 +31,12 @@ The update uses the existing workflow bundle ID, manifest and player settings, a
 
 | Shortcut | Action |
 | --- | --- |
-| **⌘L** | Focus search. From Details, return to the same browse page and focus search. |
-| **⌘F** | Focus search from the poster grid. |
-| **Tab** or **→** from Search | Focus the media picker. With a typed query, **→** works at the end of the text and requires macOS Accessibility access. |
-| **⌘↑ / ⌘↓** | Switch between Movies, Series, and Recently Watched. |
-| **Return** or **Space** on the media picker | Open the media menu. |
-| **⌘K** | Open the Movies or Series list picker when a TMDB key is configured. You can also click the chevron beside the list name. |
-| **↑ / ↓**, **Return**, **Escape** in an open menu | Move through options, choose one, or dismiss the menu. |
-| **↓** from Search or the closed media picker | Focus the poster grid. |
-| **Arrow keys** / **Return** in the grid | Move between posters or open the focused title. Press **↑** from the top row to return to Search. |
-| **⌘← / ⌘→** | Go to the previous or next page. |
-| **⌘Delete** in Recently Watched | Remove the focused title from history. |
+| **⌘ L** | Focus search from anywhere |
+| **⌘ F** | Focus search from the poster grid |
+| **⌘ ↑ / ⌘ ↓** | Switch between Movies, Series, and Recently Watched |
+| **⌘ K** | Open the Movies or Series list picker when a TMDB key is configured |
+| **⌘ ← / ⌘ →** | Go to the previous or next page |
+| **⌘ Del** Remove the focused title from history in Recently Watched |
 
 The Movies list picker offers Trending Movies, Now Playing, Popular, Top Rated, and Upcoming. The Series picker offers Trending Series, Airing Today, On the Air, Popular, and Top Rated. Series lists exclude titles tagged News, Talk, or Game Show. Title search still includes them. The menus use a frosted blur from the visible poster artwork.
 
