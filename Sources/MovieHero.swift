@@ -103,7 +103,7 @@ struct MovieHero: Codable {
         return faces.map { $0.boundingBox.minY - 0.03 }.min() ?? 0.43
     }
 
-    static func episodeFrost(at poster: URL, color: String, rows: [CGRect]) -> [Data?] {
+    static func episodeFrost(at poster: URL, color: String, rows: [CGRect], viewportWidth: Int? = nil) -> [Data?] {
         guard let source = CGImageSourceCreateWithURL(poster as CFURL, nil),
               let portrait = CGImageSourceCreateImageAtIndex(source, 0, nil),
               let rgb = UInt32(color.dropFirst().prefix(6), radix: 16) else { return [] }
@@ -111,7 +111,8 @@ struct MovieHero: Codable {
         let image = CIImage(cgImage: portrait)
         let blur = CIFilter.gaussianBlur()
         blur.inputImage = image.clampedToExtent()
-        blur.radius = 33
+        let radius = viewportWidth.map { 16 * Float(portrait.width) / Float($0) } ?? 33
+        blur.radius = radius
         guard let output = blur.outputImage else { return [] }
         let renderer = CIContext()
         return rows.map { row in
@@ -126,8 +127,10 @@ struct MovieHero: Codable {
             if let patch = renderer.createCGImage(output, from: band) {
                 canvas.draw(patch, in: rect)
             }
-            canvas.setFillColor(gray: 1, alpha: 0.12)
-            canvas.fill(rect)
+            if viewportWidth == nil {
+                canvas.setFillColor(gray: 1, alpha: 0.12)
+                canvas.fill(rect)
+            }
             return canvas.makeImage().flatMap { encode($0, type: .png) }
         }
     }

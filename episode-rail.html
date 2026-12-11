@@ -13,7 +13,16 @@ body { margin:0; background:@COLOR@; color:#ffffffe8; font-family:-apple-system,
 .episode .watched { position:absolute; top:6px; right:6px }
 .episode .watched svg { display:block; width:13px; height:13px }
 .episode small { display:block; color:#ffffffa8; font-size:11px; line-height:17px }
-.episode[aria-selected=true] { background:rgba(255,255,255,.15); -webkit-backdrop-filter:blur(16px); backdrop-filter:blur(16px) }
+.episode[aria-selected=true] { background:rgba(255,255,255,.15) }
+.prepared-frost .episode[aria-selected=true] {
+    background-color:@COLOR@;
+    background-image:linear-gradient(rgba(255,255,255,.15),rgba(255,255,255,.15)),url("@FROST@");
+    background-attachment:scroll,fixed;
+    background-position:center,center top;
+    background-size:auto,100vw 150vw;
+    background-repeat:no-repeat;
+}
+.fallback-frost .episode[aria-selected=true] { -webkit-backdrop-filter:blur(16px); backdrop-filter:blur(16px) }
 #menu { position:fixed; margin:0; background:#292929; border:1px solid #ffffff44; border-radius:7px; padding:4px; z-index:1 }
 #menu button { display:block; padding:7px 12px; width:100%; border:none; background:transparent; color:white; text-align:left }
 #menu button:hover,#menu button:focus { background:#ffffff2b }
@@ -36,7 +45,7 @@ let revision = 0;
 function report(command) {
     history.replaceState({}, '', '#' + command + '/' + selected + '/' + (++revision));
 }
-function select(index, reveal) {
+function select(index, reveal, notify = true) {
     if (index < 0 || index >= rows.length || selected === index) return;
     if (selected >= 0) rows[selected].setAttribute('aria-selected', 'false');
     selected = index;
@@ -44,7 +53,7 @@ function select(index, reveal) {
     row.setAttribute('aria-selected', 'true');
     list.setAttribute('aria-activedescendant', row.id);
     if (reveal) row.scrollIntoView({block:'nearest'});
-    report('select');
+    if (notify) report('select');
 }
 list.addEventListener('keydown', event => {
     if (event.metaKey || event.altKey || event.ctrlKey) return;
@@ -58,10 +67,15 @@ list.addEventListener('keydown', event => {
         ArrowUp: () => select(selected - 1, true),
         ArrowDown: () => select(selected + 1, true),
         ArrowLeft: () => report('go-back'),
+        ArrowRight: () => {},
         Enter: () => report('open-sources'),
         ' ': () => report('open-sources')
     }[event.key];
-    if (action) { event.preventDefault(); action(); }
+    if (action) {
+        event.preventDefault();
+        event.stopPropagation();
+        action();
+    }
 });
 function clickedRow(event) { return event.target.closest('.episode'); }
 list.addEventListener('click', event => {
@@ -94,12 +108,21 @@ document.addEventListener('keydown', event => {
         event.stopPropagation();
     }
 });
-select(@SELECTED@, true);
+select(@SELECTED@, true, false);
 list.focus({preventScroll:true});
 // Keep the native poster visible until WebKit has decoded the replacement.
-const poster = new Image();
-poster.src = '@POSTER@';
-poster.decode().catch(() => {}).then(() => {
+function decodeImage(source) {
+    const image = new Image();
+    image.src = source;
+    return image.decode();
+}
+const frost = '@FROST@';
+const prepareFrost = frost ? decodeImage(frost).then(
+    () => 'prepared-frost',
+    () => 'fallback-frost'
+) : Promise.resolve('fallback-frost');
+Promise.all([decodeImage('@POSTER@').catch(() => {}), prepareFrost]).then(([, frostClass]) => {
+    document.body.classList.add(frostClass);
     let announced = false;
     const ready = () => {
         if (announced) return;
@@ -108,6 +131,6 @@ poster.decode().catch(() => {}).then(() => {
     };
     requestAnimationFrame(() => requestAnimationFrame(ready));
     // WebKit can defer animation frames while the view is transparent.
-    setTimeout(ready, 100);
+    setTimeout(ready, 60);
 });
 </script>

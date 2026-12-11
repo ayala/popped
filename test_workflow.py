@@ -745,6 +745,8 @@ def check_native_fixture(app, event, requests):
     assert [row["detail"] for row in pointer["data"]["src"]] == ["2022", "2021", "2005–2013"]
     opening = ui_ids(app.ui("begin", session, "title", card_arg(poster_rows(ongoing)[0])))
     assert opening["seriesNavigation"]["hidden"] is False
+    assert opening["episodes"]["placeholder"] == ""
+    assert opening["browser"]["hidden"] is False and opening["detail"]["opacity"] == 0
     assert pick(app.filter("series: Ongoing"), "Ongoing Series")["subtitle"] == "Series · 2022"
     app.env["search_icon"] = "kernel"
     kernel = ui_ids(app.ui("init", ""))["searchIcon"]
@@ -1015,16 +1017,35 @@ def check_native_fixture(app, event, requests):
     assert tv_artwork["seriesPreviewCast"]["text"] == "Steve Carell"
     assert Path(tv_artwork["seriesPreviewWash"]["image"]["src"]).is_file()
     assert Path(tv_artwork["moviePoster"]["image"]["src"]).is_file()
-    assert tv_artwork["seriesNavigation"]["hidden"] is True
-    assert tv_artwork["liveEpisodeRail"]["focus"] is True
+    assert "seriesNavigation" not in tv_artwork
+    live_rail = tv_artwork["liveEpisodeRail"]
+    assert live_rail["focus"] is True and live_rail["opacity"] == 0
+    ready_url = Path(live_rail["src"]).as_uri() + "#ready/0/1"
+    ready = app.ui("episode-rail-begin", session, ready_url, series_title,
+                   series_detail["variables"]["requestedEpisode"], "1", "12", "0", "preview", "false")
+    assert ui_ids(ready)["seriesNavigation"]["hidden"] is True
+    assert ui_ids(ready)["liveEpisodeRail"]["opacity"] == 1
+    assert ready["update"]["relayout"] is False
     episode_patches = tv_artwork["episodes"]["data"]["modify"]["replace"]["srcmap"]
     frost_files = [Path(row["episodeFrost.image"]["src"]) for row in episode_patches.values()]
     assert len(set(frost_files)) == 2
     assert all(path.read_bytes().startswith(b"\x89PNG") for path in frost_files)
     assert tv_artwork["moviePanel"]["background"] == tv_artwork["movieSurface"]["background"][:-2] + "FF"
     assert requests["/tmdb/tv/456" + TMDB_SERIES_QUERY] == 1
-    with_runtime = ui_ids(ui_request(app, session, "title", series_title))
+    reopened = ui_request(app, session, "title", series_title)
+    reopen_ids = ui_ids(reopened)
+    assert reopen_ids["episodes"]["data"]["src"] and reopen_ids["episodeRuntime"]["text"] == ""
+    ready_url = Path(reopen_ids["liveEpisodeRail"]["src"]).as_uri() + "#ready/0/1"
+    preview_entry = reopened["variables"]["requestedEpisode"]
+    assert "browser" not in reopen_ids and reopened["variables"]["seriesOpening"] == "true"
+    assert "focus" not in reopen_ids["liveEpisodeRail"]
+    revealed = app.ui("episode-rail-begin", session, ready_url, series_title, preview_entry,
+                      "1", "12", "0", "preview", "true")
+    assert ui_ids(revealed)["browser"]["hidden"] is True and ui_ids(revealed)["detail"]["opacity"] == 1
+    assert ui_ids(revealed)["liveEpisodeRail"] == {"focus": True, "opacity": 1}
+    with_runtime = ui_ids(app.ui("episode-rail-load", session, ready_url, series_title, preview_entry, "1"))
     assert with_runtime["episodeRuntime"]["text"] == "23m"
+    assert app.ui("episode-rail-load", session, ready_url, series_title, preview_entry, "1") == {}
     assert requests["/tmdb/tv/456/season/1"] == 1
     app.env["tmdb_read_token"] = ""
     assert series_detail["variables"]["seasonNumber"] == "1"
@@ -1343,12 +1364,17 @@ def main(offline, package_path):
                 if any(child.get("id") == list_id for child in node.get("components", []))
             )
             list_shortcuts = {binding["shortcut"] for binding in container["shortcuts"]}
-            assert "→" not in list_shortcuts
+            if list_id == "episodes":
+                right = next(binding["action"] for binding in container["shortcuts"] if binding["shortcut"] == "→")
+                assert right == {"type": "json", "src": {}}
+            else:
+                assert "→" not in list_shortcuts
             assert {"↑", "↓", "←", "↩"} <= list_shortcuts
         assert {entry["shortcut"] for entry in ui["seasonMenu"]["shortcuts"]}.isdisjoint({"⎋", "←"})
         rail = (packaged / UI_PACKAGE / "episode-rail.html").read_text()
-        assert "ArrowLeft: () => report('go-back')" in rail and "ArrowRight:" not in rail
+        assert "ArrowLeft: () => report('go-back')" in rail and "ArrowRight: () => {}" in rail
         assert "focus-season" in rail and "focus-back" not in rail
+        assert "select(@SELECTED@, true, false);" in rail
         assert ui["browseKeys"]["text"].startswith("⌘L Search   ·   ⌘↑/⌘↓ Switch Media")
         assert ui["historyBrowseKeys"]["text"] == ui["browseKeys"]["text"]
         browse_search = next(binding["action"] for binding in ui["browser"]["shortcuts"] if binding["shortcut"] == "⌘L")

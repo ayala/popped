@@ -523,7 +523,8 @@ def detail():
     episodes["cell"]["selected"]["episodeFrost.opacity"] = 1
     episode_keys = view("stack", [episodes], shortcuts=[
         shortcut("↑", episode_up), shortcut("↓", function("episodes", "selectdown")),
-        shortcut("←", back), *tab_keys(focus_season, backwards=True),
+        shortcut("←", back), shortcut("→", {"type": "json", "src": {}}),
+        *tab_keys(focus_season, backwards=True),
         shortcut("↩", open_streams), shortcut("␣", open_streams), *tab_keys(focus_season),
     ])
     season_control, season_overlay = season_picker(focus_episodes)
@@ -740,7 +741,7 @@ def detail():
             "events": [event("changed", [
                 session_script("episode-rail-begin", "{value:liveEpisodeRail.src}", "{var:card}",
                                "{var:requestedEpisode}", "{var:seasonNumber}", "{var:gridCount}",
-                               "{var:gridIndex}", "{var:detailLayer}"),
+                               "{var:gridIndex}", "{var:detailLayer}", "{var:seriesOpening}"),
                 session_script("episode-rail-load", "{value:liveEpisodeRail.src}", "{var:card}",
                                "{var:requestedEpisode}", "{var:seasonNumber}", background=True),
             ])]}

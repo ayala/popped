@@ -106,7 +106,6 @@ struct PosterBrowser {
                     if let rail = liveEpisodeRail(sessionKey: sessionKey, media: card.media,
                                                   layout: .layout(at: zoom), selected: nil) {
                         changes["liveEpisodeRail"] = rail
-                        changes["seriesNavigation"] = ["hidden": true]
                     }
                 }
                 return update(changes)
@@ -145,7 +144,9 @@ struct PosterBrowser {
                 try? store.cache(Data(), filesKey)
                 return backToEpisode(sessionKey: sessionKey)
             }
-            for key in [sessionKey, artworkKey, previewKey, filesKey] { try? store.cache(Data(), key) }
+            for key in [sessionKey, artworkKey, previewKey, filesKey, sessionKey + "-episode-page"] {
+                try? store.cache(Data(), key)
+            }
             var fields: UI = ["browser": ["hidden": false], "detail": ["hidden": true]]
             let index = gridFocusIndex(Array(args.prefix(2)))
             let focusPosters = index != nil && command == "back"
@@ -170,7 +171,7 @@ struct PosterBrowser {
         case "episode-rail-begin", "episode-rail-load":
             let values = Array(args)
             let isBegin = command == "episode-rail-begin"
-            guard values.count == (isBegin ? 7 : 4), let url = URL(string: values[0]), url.isFileURL,
+            guard values.count == (isBegin ? 8 : 4), let url = URL(string: values[0]), url.isFileURL,
                   url.deletingLastPathComponent().resolvingSymlinksInPath().path == store.settings.cacheDirectory.resolvingSymlinksInPath().path,
                   let card = decode(Card.self, values[1]), card.media.type == .series,
                   let currentPage = try? store.cached(String.self, sessionKey + "-episode-page", lifetime: 86_400),
@@ -195,9 +196,23 @@ struct PosterBrowser {
             case "focus-season":
                 return isBegin ? seriesFocus("season") : [:]
             case "ready":
-                guard isBegin, let page = try? JSONEncoder().encode(currentPage),
-                      (try? store.cache(page, sessionKey + "-episode-page-ready")) != nil else { return [:] }
-                return update(["liveEpisodeRail": ["opacity": 1]], relayout: false)
+                if isBegin {
+                    guard let page = try? JSONEncoder().encode(currentPage),
+                          (try? store.cache(page, sessionKey + "-episode-page-ready")) != nil else { return [:] }
+                    var rail: UI = ["opacity": 1]
+                    var fields: UI = ["seriesNavigation": ["hidden": true]]
+                    if values[7] == "true" {
+                        rail["focus"] = true
+                        fields.merge(revealSeriesDetail) { _, new in new }
+                    }
+                    fields["liveEpisodeRail"] = rail
+                    return update(fields, variables: ["seriesOpening": "false"], relayout: false)
+                }
+                let initialPreviewKey = previewKey + "-initial"
+                guard let token = requestToken(Request(scope: "episode", fields: [values[1], entry])),
+                      pending(initialPreviewKey, token) else { return [:] }
+                try? store.cache(Data(), initialPreviewKey)
+                return await run(["load", session.uuidString, "episode", values[1], entry])
             case "go-back":
                 guard isBegin else { return [:] }
                 return await run(["back", session.uuidString, values[4], values[5], "series", values[6], "false"])
@@ -316,6 +331,7 @@ struct PosterBrowser {
                 var change = begin(request)
                 if !change.isEmpty {
                     if request.scope == "catalog" || request.scope == "zoom-catalog" {
+                        try store.cache(Data(), sessionKey + "-episode-page")
                         let launchKey = sessionKey + "-launch-grid"
                         if request.fields.dropFirst(3).first == "launch" {
                             try store.cache(token, launchKey)
@@ -328,6 +344,7 @@ struct PosterBrowser {
                     }
                     if ["title", "season"].contains(request.scope) {
                         try store.cache(Data(), previewKey)
+                        try store.cache(Data(), previewKey + "-initial")
                         try store.cache(Data(), filesKey)
                         try store.cache(Data(), sessionKey + "-episode-page")
                         try store.cache(Data(), sessionKey + "-episode-page-ready")
@@ -381,9 +398,9 @@ struct PosterBrowser {
             await sound
             return pending(key, token) ? change : [:]
         } catch let error as PopcornError {
-            return pending(key, token) ? failure(error.message, scope: request.scope) : [:]
+            return pending(key, token) ? failure(error.message, request: request) : [:]
         } catch {
-            return pending(key, token) ? failure("Popped couldn’t load this view. Try again.", scope: request.scope) : [:]
+            return pending(key, token) ? failure("Popped couldn’t load this view. Try again.", request: request) : [:]
         }
     }
 
@@ -580,13 +597,14 @@ struct PosterBrowser {
             let movieFacts = [media.displayRelease, media.runtime?.nonEmpty, media.genres?.prefix(2).joined(separator: " · ")]
                 .compactMap { $0?.nonEmpty }.joined(separator: " · ")
             var changes: UI = [
-                "browser": ["hidden": true], "detail": ["hidden": false, "appearance": "dark"],
+                "browser": ["hidden": !isSeries],
+                "detail": ["hidden": false, "opacity": isSeries ? 0 : 1, "appearance": "dark"],
                 "movieSummary": ["text": media.description ?? "", "tooltip": media.description ?? ""],
                 "movieFacts": ["text": movieFacts],
                 "seasonText": ["text": "Season"],
                 "season": ["enabled": false],
                 "seasonSummary": ["text": ""],
-                "episodes": ["data": ["type": "basic", "src": []], "placeholder": "Loading episodes…"],
+                "episodes": ["data": ["type": "basic", "src": []], "placeholder": ""],
                 "liveEpisodeRail": ["hidden": true],
             ].merging(waitingForStreams(focus: !isSeries)) { _, new in new }
             changes.merge(posterCaptionFields(posterCaption(card, layout: layout))) { _, new in new }
@@ -614,7 +632,7 @@ struct PosterBrowser {
                                       "gridIndex": String(index), "selectedCard": values[0],
                                       "sourceAccent": defaultSourceAccent, "movieLogoAspect": "", "activeSourceUID": "",
                                       "episodeStillPath": "", "activeEpisodeUID": "", "episodeCount": "",
-                                      "seasonCycleNumber": ""])
+                                      "seasonCycleNumber": "", "seriesOpening": isSeries ? "true" : "false"])
         case "season", "episode", "open-streams", "streams":
             guard values.count >= 2, let card = decode(Card.self, values[0]), card.media.hasTitleID else { return [:] }
             if request.scope == "episode" {
@@ -629,7 +647,7 @@ struct PosterBrowser {
                 guard card.media.type == .series, values.count == 3, let season = Int(values[1]), season > 0,
                       values[1] != values[2] else { return [:] }
                 var changes = seriesLayer(files: false).merging(episodePreview(nil, still: nil)) { _, new in new }
-                changes["episodes"] = ["data": ["type": "basic", "src": []], "placeholder": "Loading episodes…"]
+                changes["episodes"] = ["data": ["type": "basic", "src": []], "placeholder": "", "focus": true]
                 changes["liveEpisodeRail"] = ["hidden": true]
                 changes["seriesNavigation"] = ["hidden": false]
                 changes["season"] = ["enabled": false]
@@ -676,11 +694,13 @@ struct PosterBrowser {
             let resumeSeason = card.resume.map(\.season).flatMap { seasons[$0] == nil ? nil : $0 }
             let initialSeason = request.scope == "title" ? resumeSeason ?? seasonNumbers.first : Int(values[1])
             guard let number = initialSeason, let inSeason = seasons[number] else {
-                return update([
-                    "episodes": ["placeholder": "No episodes available"],
+                let fields: UI = [
+                    "episodes": ["placeholder": "No episodes available", "focus": true],
                     "streams": ["placeholder": "No episode selected"],
                     "status": streamStatus(""),
-                ])
+                ]
+                return update(fields.merging(revealSeriesDetail) { _, new in new },
+                              variables: ["seriesOpening": "false"])
             }
             let episodes = inSeason.sorted { $0.number < $1.number }
             let preferred = request.scope == "title" ? episodes.first { $0.id == card.resume?.id } : nil
@@ -696,24 +716,41 @@ struct PosterBrowser {
                 "seasonSummary": ["text": "\(episodes.count) \(episodes.count == 1 ? "episode" : "episodes")"],
                 "episodes": episodeFields,
             ]
-            async let stillRequest = episodeStill(for: episode)
-            async let runtimeRequest = PosterArtwork(store: store).episodeRuntime(episode, in: card.media)
-            let (still, runtime) = await (stillRequest, runtimeRequest)
             let zoom = (try? store.cached(Int.self, zoomKey, lifetime: 31_536_000)) ?? BrowserZoom.defaultIndex
             let layout = BrowserZoom.layout(at: zoom)
-            let rail = liveEpisodeRail(sessionKey: sessionKey, media: card.media, layout: layout, selected: episode?.id)
+            let opening = request.scope == "title"
+            let rail = liveEpisodeRail(sessionKey: sessionKey, media: card.media, layout: layout,
+                                       selected: episode?.id, takeFocus: !opening)
+            if opening && rail == nil {
+                fields.merge(revealSeriesDetail) { _, new in new }
+            }
             episodeFields["focus"] = rail == nil
             fields["episodes"] = episodeFields
             fields["seriesNavigation"] = ["constraints": seriesNavigationConstraints(layout, count: episodes.count),
                                           "hidden": rail != nil]
             fields["liveEpisodeRail"] = rail
+            let entry = episode.flatMap { try? encode($0) } ?? ""
+            var still: String?
+            var runtime: Int?
+            if rail != nil,
+               let previewToken = requestToken(Request(scope: "episode", fields: [values[0], entry])) {
+                guard pending(sessionKey, token) else { return [:] }
+                let previewKey = sessionKey + "-preview"
+                try store.cache(previewToken, previewKey)
+                try store.cache(previewToken, previewKey + "-initial")
+            } else {
+                async let stillRequest = episodeStill(for: episode)
+                async let runtimeRequest = PosterArtwork(store: store).episodeRuntime(episode, in: card.media)
+                (still, runtime) = await (stillRequest, runtimeRequest)
+            }
             let preview = episodePreview(episode, still: still, runtime: runtime)
             return update(fields.merging(preview) { _, new in new },
-                          variables: ["requestedEpisode": episode.flatMap { try? encode($0) } ?? "",
+                          variables: ["requestedEpisode": entry,
                                       "activeEpisodeUID": episode?.id ?? "",
                                       "seasonNumber": String(number), "seasons": try encode(seasonNumbers),
                                       "episodeStillPath": still ?? "", "episodeCount": String(episodes.count),
-                                      "seasonCycleNumber": String(number)])
+                                      "seasonCycleNumber": String(number),
+                                      "seriesOpening": opening && rail != nil ? "true" : "false"])
         case "episode":
             let episode = decode(Episode.self, values[1])
             async let stillRequest = episodeStill(for: episode)
@@ -1060,9 +1097,12 @@ struct PosterBrowser {
         let tint = String(artwork.color.prefix(7))
         let source = URL(fileURLWithPath: poster).lastPathComponent.addingPercentEncoding(withAllowedCharacters: .alphanumerics)
             ?? "poster.png"
+        let frost = PosterArtwork(store: store).episodeRailFrost(for: artwork, width: seriesPosterWidth(layout))
+            .flatMap { URL(fileURLWithPath: $0).lastPathComponent.addingPercentEncoding(withAllowedCharacters: .alphanumerics) }
         let selection = selected ?? (try? store.cached(String.self, sessionKey + "-episode-rail-selection", lifetime: 86_400))
         let index = rows.firstIndex { $0["uid"] == selection } ?? 0
-        for (token, value) in [("@COLOR@", tint), ("@POSTER@", source), ("@HEIGHT@", String(height)),
+        for (token, value) in [("@COLOR@", tint), ("@POSTER@", source), ("@FROST@", frost ?? ""),
+                               ("@HEIGHT@", String(height)),
                                ("@COUNT@", "\(count) " + (count == 1 ? "episode" : "episodes")),
                                ("@SELECTED@", String(index)), ("@ROWS@", cells)] {
             html = html.replacingOccurrences(of: token, with: value)
@@ -1443,6 +1483,10 @@ struct PosterBrowser {
     private func backToEpisode(sessionKey: String) -> UI {
         let fields = seriesLayer(files: false).merging(seriesFocusFields("episodes", sessionKey: sessionKey)) { _, new in new }
         return update(fields, variables: ["detailLayer": "preview", "seasonOpen": "false"])
+    }
+
+    private var revealSeriesDetail: UI {
+        ["browser": ["hidden": true], "detail": ["opacity": 1]]
     }
 
     private func seriesLayer(files: Bool, series: Bool = true) -> UI {
@@ -1931,13 +1975,18 @@ struct PosterBrowser {
         (try? Data(contentsOf: store.settings.cacheDirectory.appendingPathComponent(key))) == token
     }
 
-    private func failure(_ message: String, scope: String) -> UI {
-        if scope == "catalog" || scope == "zoom-catalog" {
+    private func failure(_ message: String, request: Request) -> UI {
+        if request.scope == "catalog" || request.scope == "zoom-catalog" {
             return update(["range": ["text": ""], "posterSpinner": ["hidden": true],
                            "posterStatus": ["text": message, "hidden": false]])
         }
-        return update(["status": streamStatus(message), "streams": ["placeholder": "Streams unavailable"],
-                       "episodes": ["placeholder": "Episodes unavailable"]])
+        var fields: UI = ["status": streamStatus(message), "streams": ["placeholder": "Streams unavailable"],
+                          "episodes": ["placeholder": "Episodes unavailable"]]
+        if request.scope == "title", decode(Card.self, request.fields.first)?.media.type == .series {
+            fields.merge(revealSeriesDetail) { _, new in new }
+            fields["episodes"] = ["placeholder": "Episodes unavailable", "focus": true]
+        }
+        return update(fields, variables: ["seriesOpening": "false"])
     }
 
     private func streamStatus(_ message: String) -> UI {

@@ -399,6 +399,19 @@ struct PosterArtwork {
         return zip(keys, data).map { key, image in image.flatMap { cacheHeroFile($0, key: key) } }
     }
 
+    func episodeRailFrost(for artwork: MovieHero, width: Int) -> String? {
+        guard let poster = artwork.poster else { return nil }
+        let key = "movie-hero-rail-frost-v1-" + digest("\(poster):\(artwork.color):\(width)") + ".png"
+        let cached = settings.cacheDirectory.appendingPathComponent(key).path
+        if FileManager.default.isReadableFile(atPath: cached) { return cached }
+
+        let fullPoster = CGRect(x: 0, y: 0, width: 1, height: 1)
+        let data = MovieHero.episodeFrost(at: URL(fileURLWithPath: poster), color: artwork.color,
+                                        rows: [fullPoster], viewportWidth: width)
+        guard let image = data.first ?? nil else { return nil }
+        return cacheHeroFile(image, key: key)
+    }
+
     private func titleImages(_ media: Media, tmdbID: Int?, session: URLSession) async -> (MovieImages?, Double?) {
         guard !settings.tmdbToken.isEmpty else { return (nil, nil) }
         if media.type == .movie, let id = tmdbID, id > 0 {
