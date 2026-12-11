@@ -44,7 +44,6 @@ def field(name, label, description, default, placeholder):
 
 def workflow():
     readme = re.sub(r"(?m)^.* <!-- GitHub preview -->\n\n", "", (ROOT / "README.md").read_text())
-    readme = re.sub(r'<img src="Previews/Keycaps/[^"]+" alt="([^"]+)"[^>]*>', r"<kbd>\1</kbd>", readme)
     specs = [
         # A new object ID keeps Alfred's customization migration from restoring the old keyword.
         ("popped-keyword", "input.keyword", 1, {
