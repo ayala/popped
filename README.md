@@ -39,7 +39,7 @@ The update uses the existing workflow bundle ID, manifest and player settings, a
 
 ## Artwork and playback
 
-Cinemeta provides discovery and episode metadata. When configured, TMDB looks up poster artwork using the title’s IMDb ID and media type. Popped uses the Cinemeta poster when TMDB is unavailable or has no usable match, and caches portrait artwork locally. Artwork credentials are used only for the matching API request and are excluded from results, cached images, and the package.
+Popped uses Cinemeta for its default browse lists, title search, and episode metadata. Stream links come from the Stremio add-on you configure in Alfred. When configured, TMDB supplies additional browse lists and looks up poster artwork using the title’s IMDb ID and media type. Popped uses the Cinemeta poster when TMDB is unavailable or has no usable match, and caches portrait artwork locally. Artwork credentials are used only for the matching API request and are excluded from results, cached images, and the package.
 
 Movie details use a 2:3 TMDB poster tagged with no language and load the title logo separately. The lower poster gradually blurs and darkens behind the metadata while detected faces stay sharp and fades into a translucent tint sampled from the artwork. When TMDB has no eligible portrait, the title and metadata remain visible over Alfred’s glass. Movie detail artwork requires a TMDB API key or read token. The selected movie source row uses a color sampled from the poster. TMDB and IMDb scores appear beneath the runtime when available. When Cinemeta supplies a TMDB ID in search or full title metadata, Popped fetches the TMDB score and artwork in one request and checks that the result matches the IMDb title. Sources load independently of the artwork.
 
