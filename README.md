@@ -28,7 +28,7 @@ The update uses the existing workflow bundle ID, manifest and player settings, a
 ### Keyboard controls
 
 #### Browse
-
+| | |
 | --- | --- |
 | **⌘ L** | Focus search from anywhere |
 | **⌘ F** | Focus search from the poster grid |
