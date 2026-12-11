@@ -1,4 +1,4 @@
-![Popped showing a movie poster next to its source list](Previews/movie-sources.png) <!-- GitHub preview -->
+![Popped showing a movie poster next to its source list](Previews/movie-sources.webp) <!-- GitHub preview -->
 
 # Popped for Alfred 6
 
@@ -23,39 +23,39 @@ The update uses the existing workflow bundle ID, manifest and player settings, a
 - Select a source to reveal its Play and Download buttons. Downloads go to the Downloads folder. The row shows progress and the Download button becomes Cancel while it runs.
 - Recently Watched tracks the last 30 titles handed off to a player and remembers the most recently opened episode per series. Right-click a poster or press **Command–Delete** while it’s focused to remove it. Use **Manage History** to clear the list or reset episode marks. Right-click an episode to toggle its watched mark or mark the whole season watched.
 
-![Popped browsing Popular Movies in the poster grid](Previews/popular-movies.png) <!-- GitHub preview -->
+![Popped browsing Popular Movies in the poster grid](Previews/popular-movies.webp) <!-- GitHub preview -->
 
 ### Keyboard controls
 
 #### Browse
 
-<kbd>⌘ L</kbd> Focus search from anywhere<br>
-<kbd>⌘ F</kbd> Focus search from the poster grid<br>
-<kbd>⌘ ↑</kbd> <kbd>⌘ ↓</kbd> Switch between Movies, Series, and Recently Watched<br>
-<kbd>⌘ K</kbd> Open the Movies or Series list picker when a TMDB key is configured<br>
-<kbd>⌘ ←</kbd> <kbd>⌘ →</kbd> Go to the previous or next page<br>
-<kbd>⌘ Del</kbd> Remove the focused title from history in Recently Watched
+<img src="Previews/Keycaps/command-l.png" alt="⌘ L" width="48" height="26" align="middle"> Focus search from anywhere<br>
+<img src="Previews/Keycaps/command-f.png" alt="⌘ F" width="49" height="26" align="middle"> Focus search from the poster grid<br>
+<img src="Previews/Keycaps/command-up.png" alt="⌘ ↑" width="51" height="26" align="middle"> <img src="Previews/Keycaps/command-down.png" alt="⌘ ↓" width="51" height="26" align="middle"> Switch between Movies, Series, and Recently Watched<br>
+<img src="Previews/Keycaps/command-k.png" alt="⌘ K" width="50" height="26" align="middle"> Open the Movies or Series list picker when a TMDB key is configured<br>
+<img src="Previews/Keycaps/command-left.png" alt="⌘ ←" width="51" height="26" align="middle"> <img src="Previews/Keycaps/command-right.png" alt="⌘ →" width="51" height="26" align="middle"> Go to the previous or next page<br>
+<img src="Previews/Keycaps/command-del.png" alt="⌘ Del" width="64" height="26" align="middle"> Remove the focused title from history in Recently Watched
 
 The Movies list picker offers Trending Movies, Now Playing, Popular, Top Rated, and Upcoming. The Series picker offers Trending Series, Airing Today, On the Air, Popular, and Top Rated. Series lists exclude titles tagged News, Talk, or Game Show.
 
 #### Details
 
-<kbd>⌘ T</kbd> Open the YouTube trailer in Movie Details<br>
-<kbd>⌘ ↑</kbd> <kbd>⌘ ↓</kbd> Change seasons in Series Details<br>
-<kbd>⌘ M</kbd> Toggle the current episode’s watched mark
+<img src="Previews/Keycaps/command-t.png" alt="⌘ T" width="49" height="26" align="middle"> Open the YouTube trailer in Movie Details<br>
+<img src="Previews/Keycaps/command-up.png" alt="⌘ ↑" width="51" height="26" align="middle"> <img src="Previews/Keycaps/command-down.png" alt="⌘ ↓" width="51" height="26" align="middle"> Change seasons in Series Details<br>
+<img src="Previews/Keycaps/command-m.png" alt="⌘ M" width="53" height="26" align="middle"> Toggle the current episode’s watched mark
 
 #### Sources
 
-<kbd>⌥ Return</kbd> Copy the source URL<br>
-<kbd>⌘ Return</kbd> Open in the alternate player<br>
-<kbd>⌘ R</kbd> Reload sources<br>
-<kbd>⌘ ⇧ ↓</kbd> Download the selected source.
+<img src="Previews/Keycaps/option-return.png" alt="⌥ Return" width="94" height="26" align="middle"> Copy the source URL<br>
+<img src="Previews/Keycaps/command-return.png" alt="⌘ Return" width="90" height="26" align="middle"> Open in the alternate player<br>
+<img src="Previews/Keycaps/command-r.png" alt="⌘ R" width="51" height="26" align="middle"> Reload sources<br>
+<img src="Previews/Keycaps/command-shift-down.png" alt="⌘ ⇧ ↓" width="68" height="26" align="middle"> Download the selected source.
 
 #### Window
 
-<kbd>⌘ +</kbd> Zoom in<br>
-<kbd>⌘ −</kbd> Zoom out<br>
-<kbd>⌘ 0</kbd> Restore the default window size
+<img src="Previews/Keycaps/command-plus.png" alt="⌘ +" width="49" height="26" align="middle"> Zoom in<br>
+<img src="Previews/Keycaps/command-minus.png" alt="⌘ −" width="49" height="26" align="middle"> Zoom out<br>
+<img src="Previews/Keycaps/command-0.png" alt="⌘ 0" width="48" height="26" align="middle"> Restore the default window size
 
 ## Artwork and playback
 

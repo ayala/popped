@@ -43,6 +43,8 @@ def field(name, label, description, default, placeholder):
 
 
 def workflow():
+    readme = re.sub(r"(?m)^.* <!-- GitHub preview -->\n\n", "", (ROOT / "README.md").read_text())
+    readme = re.sub(r'<img src="Previews/Keycaps/[^"]+" alt="([^"]+)"[^>]*>', r"<kbd>\1</kbd>", readme)
     specs = [
         # A new object ID keeps Alfred's customization migration from restoring the old keyword.
         ("popped-keyword", "input.keyword", 1, {
@@ -56,7 +58,7 @@ def workflow():
     return {
         "name": "Popped", "bundleid": BUNDLE, "version": "2.2.98", "category": "Entertainment",
         "description": "Browse movie and series posters, choose episodes, and play streams inside a native Alfred UI.",
-        "createdby": "Emilio Ayala", "disabled": False, "readme": re.sub(r"(?m)^.* <!-- GitHub preview -->\n\n", "", (ROOT / "README.md").read_text()),
+        "createdby": "Emilio Ayala", "disabled": False, "readme": readme,
         "userconfigurationconfig": [
             {
                 "variable": "default_media_type", "label": "Start In", "type": "popupbutton",
