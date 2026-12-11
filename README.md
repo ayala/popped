@@ -29,7 +29,6 @@ The update uses the existing workflow bundle ID, manifest and player settings, a
 
 #### Browse
 
-| Shortcut | Action |
 | --- | --- |
 | **⌘ L** | Focus search from anywhere |
 | **⌘ F** | Focus search from the poster grid |
@@ -42,7 +41,6 @@ The Movies list picker offers Trending Movies, Now Playing, Popular, Top Rated, 
 
 #### Details
 
-| Shortcut | Action |
 | --- | --- |
 | **⌘ T** | Open the YouTube trailer in Movie Details |
 | **⌘ ↑ • ⌘ ↓** | Change seasons in Series Details |
@@ -50,7 +48,6 @@ The Movies list picker offers Trending Movies, Now Playing, Popular, Top Rated, 
 
 #### Sources
 
-| Shortcut | Action |
 | --- | --- |
 | **⌥ Return** | Copy the source URL |
 | **⌘ Return** | Open in the alternate player |
@@ -59,7 +56,6 @@ The Movies list picker offers Trending Movies, Now Playing, Popular, Top Rated, 
 
 #### Window
 
-| Shortcut | Action |
 | --- | --- |
 | **⌘ +** | Zoom in |
 | **⌘ −** | Zoom out |
