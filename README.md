@@ -1,3 +1,7 @@
+![Popped showing a movie poster next to its source list](Previews/movie-sources.png)
+
+<!-- End GitHub preview -->
+
 # Popped for Alfred 6
 
 An Alfred 6 workflow built with the Alfred UI Toolkit. Browse a native poster grid, search movies and series, and pick episodes and streams in the same window.
@@ -50,7 +54,3 @@ The browser opens inside Alfred using native blur. Its glass appearance depends 
 ## Build and verify
 
 On macOS with Xcode Command Line Tools and Python 3, run `python3 build.py` from this directory. Run `python3 test_workflow.py` to check the package, public Cinemeta search and posters, and local TMDB and Stremio fixtures. Add `--offline` to skip public requests.
-
-## Preview
-
-![Popped showing a movie poster next to its source list](Previews/movie-sources.png)

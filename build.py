@@ -55,7 +55,7 @@ def workflow():
     return {
         "name": "Popped", "bundleid": BUNDLE, "version": "2.2.97", "category": "Entertainment",
         "description": "Browse movie and series posters, choose episodes, and play streams inside a native Alfred UI.",
-        "createdby": "Emilio Ayala", "disabled": False, "readme": (ROOT / "README.md").read_text().split("\n## Preview\n", 1)[0].rstrip() + "\n",
+        "createdby": "Emilio Ayala", "disabled": False, "readme": (ROOT / "README.md").read_text().split("<!-- End GitHub preview -->", 1)[-1].lstrip("\n"),
         "userconfigurationconfig": [
             {
                 "variable": "default_media_type", "label": "Start In", "type": "popupbutton",
