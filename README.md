@@ -1,5 +1,7 @@
 ![Popped showing a movie poster next to its source list](Previews/movie-sources.png)
 
+![Popped showing a series poster, episode list, and sources](Previews/series-sources.png)
+
 <!-- End GitHub preview -->
 
 # Popped for Alfred 6
