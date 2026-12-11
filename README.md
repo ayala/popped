@@ -2,7 +2,7 @@
 
 # Popped for Alfred 6
 
-Popped is a **Stremio add-on browser for Alfred 6**, built with the Alfred UI Toolkit. Browse movies and series, then open streams from your configured Stremio add-on in your preferred player.
+Popped is a **[Stremio](https://stremio.zendesk.com/hc/en-us/articles/115003378251-What-is-Stremio) add-on browser for Alfred 6**, built with the Alfred UI Toolkit. Browse movies and series, then open streams from your configured Stremio add-on in your preferred player.
 
 ![Popped browsing Popular Movies in the poster grid](Previews/popular-movies.png) <!-- GitHub preview -->
 
