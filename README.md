@@ -47,10 +47,6 @@ Series previews use the catalog’s episode still when available. If it cannot b
 
 This product uses the TMDB API but is not endorsed or certified by TMDB. [TMDB attribution guidance](https://developer.themoviedb.org/docs/faq)
 
-Popped sends Stremio movie or episode IDs to the configured add-on. It opens direct HTTP(S) links. Torrent hashes, YouTube IDs, external pages, and proxy-header streams are skipped. The player handles formats, codecs, and playback after launch. Episode marks are manual and local to Alfred.
-
-The browser opens inside Alfred using native blur. Its glass appearance depends on the Alfred theme and macOS display accessibility settings.
-
 ## Build and verify
 
 On macOS with Xcode Command Line Tools and Python 3, run `python3 build.py` from this directory. Run `python3 test_workflow.py` to check the package, public catalog search and poster downloads, and local TMDB and Stremio fixtures. Add `--offline` to skip public requests.
