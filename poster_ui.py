@@ -573,7 +573,7 @@ def detail():
                 image("episodeRuntimeClock", resize="centre", background=None,
                       image={"type": "file", "src": "clock.svg", "size": {"width": 16}},
                       constraints={"size": {"width": 16, "height": 16}}),
-                label("episodeRuntime", size=14, colour="#FFFFFF"),
+                label("episodeRuntime", size=14, colour="#FFFFFF", constraints={"size": {"width": 44}}),
             ], spacing=7, constraints={"position": "centre"}),
         ], id="episodeRuntimeRow", hidden=True), "bottom", {"height": 54}),
     ], id="episodeReleaseCard", cornerradius=12, background="#00000058")
