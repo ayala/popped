@@ -2,18 +2,24 @@
 
 # Popped for Alfred 6
 
-Popped is a **[Stremio](https://stremio.zendesk.com/hc/en-us/articles/115003378251-What-is-Stremio) add-on browser for Alfred 6**, built with the Alfred UI Toolkit. Browse movies and series, then open streams from your configured Stremio add-on in your preferred player.
+Popped is a **keyboard-first movie and TV browser for Alfred 6**. Browse posters, pick an episode, and open a stream in your preferred player. Popped supports [Stremio-compatible add-ons](https://stremio.zendesk.com/hc/en-us/articles/115003378251-What-is-Stremio) and [native Nuvio plugins](https://nuvio.wiki/integrations/plugins).
 
 ## Install and configure
 
-1. Download [**Popped.alfredworkflow**](https://github.com/ayala/popped/releases/latest/download/Popped.alfredworkflow), open it, and choose to update the workflow if Alfred already has it. The workflow requires Alfred 6 with Powerpack on macOS 13 or later. The package includes an Apple silicon and Intel executable.
-2. For playback, open **Alfred → Workflows → Popped → Configure Workflow** and enter your Stremio add-on manifest URL. Discovery works with the field blank. Use an add-on that supplies direct HTTP(S) links to titles you have access to.
+1. Download [**Popped.alfredworkflow**](https://github.com/ayala/popped/releases/latest/download/Popped.alfredworkflow) and open it to install Popped in Alfred. It requires Alfred 6 with Powerpack on macOS 13 or later and runs on Apple silicon and Intel Macs.
+2. Type **popped** in Alfred and press **Return** to start browsing. To set up playback, open **Alfred → Workflows → Popped → Configure Workflow** and enter the manifest URL for your configured add-on in **Stremio Add-on Manifest**. The same link works if you got it from Nuvio’s Add-ons section. Use an add-on that provides direct HTTP(S) links to titles you have access to.
 3. The default player is IINA and the alternate is VLC. Configure either with its app name or an absolute path to its `.app`.
-4. For TMDB artwork, copy either the **API Key** or the **API Read Access Token** from your [TMDB account’s API settings](https://www.themoviedb.org/settings/api) into **TMDB API Key or Read Access Token**. This field is optional. Alfred saves configured values in its workflow preferences, so keep those settings private.
+4. For TMDB artwork, copy either your API key or read access token into the optional **TMDB API Key** field. Alfred saves configured values in its workflow preferences, so keep those settings private. [TMDB API settings](https://www.themoviedb.org/settings/api)
 5. **Start In** in Alfred’s workflow configuration selects Movies or Series at launch. Movies is the default. A `movie:` or `series:` search prefix overrides it for that launch.
 6. To use the workflow’s popcorn kernel in the search field, set **Search field icon** to **Popcorn Kernel**.
 
-The update uses the existing workflow bundle ID, manifest and player settings, and watch history storage.
+If you already have Popped, choose **Update** when Alfred prompts you. Your settings and watch history carry over.
+
+### Optional native Nuvio plugins
+
+If you use native plugins, enter the plugin repository URL in **Nuvio Repository**. **Nuvio Provider IDs** lets you pick providers, and **Nuvio Provider Hosts** is for any additional HTTPS hosts they need. The All-in-One Torrentio plugin can use the **Real-Debrid API Key** field.
+
+You can configure an add-on and a native plugin together. Their playable links appear in the same Sources list with provider labels.
 
 ## Use
 
@@ -59,7 +65,7 @@ The Movies list picker offers Trending Movies, Now Playing, Popular, Top Rated, 
 
 ## Artwork and playback
 
-Popped uses catalog metadata for its default browse lists, title search, and episode details. Stream links come from the Stremio add-on you configure in Alfred. When configured, TMDB supplies additional browse lists and looks up poster artwork using the title’s IMDb ID and media type. Popped uses the catalog poster when TMDB is unavailable or has no usable match, and caches portrait artwork locally. Artwork credentials are used only for the matching API request and are excluded from results, cached images, and the package.
+Popped uses catalog metadata for its default browse lists, title search, and episode details. When configured, TMDB supplies additional browse lists and looks up poster artwork using the title’s IMDb ID and media type. Popped uses the catalog poster when TMDB is unavailable or has no usable match, and caches portrait artwork locally. Artwork credentials are used only for the matching API request and are excluded from results, cached images, and the package.
 
 Movie details use a 2:3 TMDB poster tagged with no language and load the title logo separately. The lower poster gradually blurs and darkens behind the metadata while detected faces stay sharp and fades into a translucent tint sampled from the artwork. When TMDB has no eligible portrait, the title and metadata remain visible over Alfred’s glass. Movie detail artwork requires a TMDB API key or read token. The selected movie source row uses a color sampled from the poster. TMDB and IMDb scores appear beneath the runtime when available. When the catalog supplies a TMDB ID in search or full title metadata, Popped fetches the TMDB score and artwork in one request and checks that the result matches the IMDb title. Sources load independently of the artwork.
 
