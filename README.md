@@ -65,4 +65,4 @@ Movie details use a 2:3 TMDB poster tagged with no language and load the title l
 
 Series previews use the catalog’s episode still when available. If it cannot be loaded, Popped can use the matching TMDB still with your configured read token. Episodes without an available image show a placeholder.
 
-This product uses the TMDB API but is not endorsed or certified by TMDB. [TMDB](https://developer.themoviedb.org/docs/faq)
+This product uses the TMDB API but is not endorsed or certified by [TMDB](https://developer.themoviedb.org/docs/faq)
