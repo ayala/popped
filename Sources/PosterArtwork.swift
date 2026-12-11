@@ -107,7 +107,7 @@ struct PosterArtwork {
     let store: Store
     private var settings: Settings { store.settings }
 
-    func paths(for media: [Media]) async -> [String?] {
+    func paths(for media: [Media], onArrival: ((Int, String?) -> Void)? = nil) async -> [String?] {
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = 2.5
         config.timeoutIntervalForResource = 3
@@ -120,22 +120,39 @@ struct PosterArtwork {
                 tasks.addTask { (index, await poster(item, session: session)) }
             }
             var paths = Array<String?>(repeating: nil, count: media.count)
-            for await (index, path) in tasks { paths[index] = path }
+            for await (index, path) in tasks {
+                paths[index] = path
+                onArrival?(index, path)
+            }
             return paths
         }
     }
 
-    func prune() {
-        try? store.prune(prefix: "poster-", lifetime: 604_800)
-        try? store.prune(prefix: BrowseMenuArtwork.cachePrefix, lifetime: 86_400)
-        try? store.prune(prefix: "episode-still-", lifetime: 604_800)
-        try? store.prune(prefix: "tmdb-match-", lifetime: 604_800)
-        try? store.prune(prefix: "tmdb-still-", lifetime: 604_800)
-        try? store.prune(prefix: "tmdb-series-", lifetime: 604_800)
-        try? store.prune(prefix: "tmdb-unavailable-", lifetime: 120)
-        try? store.prune(prefix: "movie-hero-", lifetime: 604_800)
-        try? store.prune(prefix: "tmdb-feed-page-", lifetime: 86_400)
-        try? store.prune(prefix: "tmdb-feed-imdb-", lifetime: 604_800)
+    static let cacheRetention: [(String, TimeInterval)] = [
+        ("poster-", 604_800), (BrowseMenuArtwork.cachePrefix, 86_400),
+        ("episode-still-", 604_800), ("tmdb-match-", 604_800),
+        ("tmdb-still-", 604_800), ("tmdb-series-", 604_800),
+        ("tmdb-unavailable-", 120), ("movie-hero-", 604_800),
+        ("tmdb-feed-page-", 86_400), ("tmdb-feed-imdb-", 86_400),
+    ]
+
+    func cachedPoster(for media: Media) -> String? {
+        if !settings.tmdbToken.isEmpty, media.hasTitleID {
+            guard let path = try? store.cached(String.self, tmdbPosterKey(media), lifetime: 86_400) else { return nil }
+            if !path.isEmpty { return cachedPoster(at: settings.tmdbImages.appendingPathComponent(String(path.dropFirst()))) }
+        }
+        if let source = media.poster, let url = webURL(source), isCatalogImage(url),
+           let cached = cachedPoster(at: url) { return cached }
+        guard media.hasTitleID,
+              media.poster == nil || media.poster?.contains("images.metahub.space") == false,
+              settings.catalogBase.host != "127.0.0.1",
+              let fallback = URL(string: "https://images.metahub.space/poster/small/\(media.id)/img") else { return nil }
+        return cachedPoster(at: fallback)
+    }
+
+    private func cachedPoster(at url: URL) -> String? {
+        let file = settings.cacheDirectory.appendingPathComponent("poster-\(digest(url.absoluteString)).jpg")
+        return FileManager.default.isReadableFile(atPath: file.path) ? file.path : nil
     }
 
     func browseFeed(_ feed: BrowseFeed, type: MediaType, page requested: Int, pageSize: Int) async throws -> FeedSlice {
@@ -243,17 +260,24 @@ struct PosterArtwork {
         return Media(feedID: imdb, tmdbID: entry.id, type: type, name: title, release: year, poster: poster, overview: entry.overview)
     }
 
-    func titleHero(_ media: Media, tmdbID: Int?) async -> MovieHero? {
+    private func titleHeroKey(_ media: Media) -> String {
         let source = settings.tmdbToken.isEmpty ? "catalog" : "tmdb"
         let variant = media.type == .series ? "series-portrait-v5" : "textless-portrait-v6"
         let identity = [variant, settings.tmdbAPI.absoluteString, settings.catalogBase.absoluteString, source, media.id]
-        let key = "movie-hero-\(digest(identity.joined(separator: "|")))"
-        if let saved = try? store.cached(MovieHero.self, key, lifetime: 86_400),
-           saved.poster != nil || (media.type == .series && saved.series != nil),
-           [saved.poster, saved.logo, saved.series?.studioLogo].compactMap({ $0 })
-               .allSatisfy(FileManager.default.isReadableFile(atPath:)) {
-            return saved
-        }
+        return "movie-hero-\(digest(identity.joined(separator: "|")))"
+    }
+
+    func cachedTitleHero(_ media: Media) -> MovieHero? {
+        guard let saved = try? store.cached(MovieHero.self, titleHeroKey(media), lifetime: 86_400),
+              saved.poster != nil || (media.type == .series && saved.series != nil),
+              [saved.poster, saved.logo, saved.series?.studioLogo].compactMap({ $0 })
+                  .allSatisfy(FileManager.default.isReadableFile(atPath:)) else { return nil }
+        return saved
+    }
+
+    func titleHero(_ media: Media, tmdbID: Int?) async -> MovieHero? {
+        if let saved = cachedTitleHero(media) { return saved }
+        let key = titleHeroKey(media)
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = 2.5
         config.timeoutIntervalForResource = 3
@@ -502,9 +526,13 @@ struct PosterArtwork {
         return url.scheme == "http" && url.host == "127.0.0.1" && settings.catalogBase.host == url.host
     }
 
+    private func tmdbPosterKey(_ media: Media) -> String {
+        "tmdb-match-\(digest(settings.tmdbAPI.absoluteString + media.type.rawValue + media.id))"
+    }
+
     private func tmdbPoster(_ media: Media, session: URLSession) async -> String? {
         guard !settings.tmdbToken.isEmpty, media.hasTitleID else { return nil }
-        let key = "tmdb-match-\(digest(settings.tmdbAPI.absoluteString + media.type.rawValue + media.id))"
+        let key = tmdbPosterKey(media)
         if let cached = try? store.cached(String.self, key, lifetime: 86_400) {
             return cached.nonEmpty
         }

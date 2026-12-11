@@ -8,9 +8,16 @@ struct PosterBrowser {
 
     private struct Card: Codable {
         let media: Media
-        let artwork: String?
+        var artwork: String?
         let resume: Episode?
         let fromHistory: Bool?
+    }
+
+    private struct LaunchPosters: Codable {
+        let token: Data
+        var cards: [Card]
+        var revision = 0
+        var finished = false
     }
 
     private struct Request: Encodable {
@@ -49,6 +56,14 @@ struct PosterBrowser {
         let filesKey = sessionKey + "-files"
 
         switch command {
+        case "launch-maintenance":
+            pruneLaunchCache()
+            return [:]
+        case "launch-poster-fetch":
+            await fetchLaunchPosters(sessionKey: sessionKey)
+            return [:]
+        case "launch-poster-progress":
+            return launchPosterProgress(sessionKey: sessionKey, revision: Int(args.first ?? "") ?? 0)
         case "selection-sound":
             await playSelectionSound()
             return [:]
@@ -63,6 +78,9 @@ struct PosterBrowser {
                   card.media.hasTitleID, let token = requestToken(Request(scope: "title", fields: fields)),
                   pending(artworkKey, token) else { return [:] }
             let isSeries = card.media.type == .series
+            if isSeries,
+               (try? store.cached(MovieHero.self, episodeRailArtworkKey(sessionKey, media: card.media),
+                                  lifetime: 86_400))?.poster != nil { return [:] }
             async let metadata = client.movieMetadata(card.media)
             async let seriesMetadata = isSeries ? try? client.series(card.media) : nil
             let tmdbID: Int?
@@ -145,12 +163,9 @@ struct PosterBrowser {
         case "search-right":
             guard let text = args.first, SearchCaret.moveRight(in: text) else { return [:] }
             return browserFocus("category", index: args.dropFirst().first.flatMap(Int.init))
-        case "focus-detail":
-            if args.first == "series" && args.last != "streams" { return seriesFocus("episodes", sessionKey: sessionKey) }
-            return update(["streams": ["focus": true], "detailBack": ["background": categorySurface]])
         case "series-focus":
             guard args.count == 2, args.last == "series", let target = args.first,
-                  ["season", "episodes", "back"].contains(target) else { return [:] }
+                  ["season", "episodes"].contains(target) else { return [:] }
             return seriesFocus(target, sessionKey: sessionKey)
         case "episode-rail-begin", "episode-rail-load":
             let values = Array(args)
@@ -177,8 +192,12 @@ struct PosterBrowser {
                 guard phase == "begin" else { return [:] }
                 return await markEpisode([entry, values[1], values[3]], sessionKey: sessionKey,
                                          wholeSeason: action[0] == "mark-season")
-            case "focus-season", "focus-back":
-                return phase == "begin" ? seriesFocus(action[0] == "focus-season" ? "season" : "back") : [:]
+            case "focus-season":
+                return isBegin ? seriesFocus("season") : [:]
+            case "ready":
+                guard isBegin, let page = try? JSONEncoder().encode(currentPage),
+                      (try? store.cache(page, sessionKey + "-episode-page-ready")) != nil else { return [:] }
+                return update(["liveEpisodeRail": ["opacity": 1]], relayout: false)
             case "go-back":
                 guard isBegin else { return [:] }
                 return await run(["back", session.uuidString, values[4], values[5], "series", values[6], "false"])
@@ -186,7 +205,7 @@ struct PosterBrowser {
                 return [:]
             }
         case "episode-up":
-            if args.first != "false" { return seriesFocus("back") }
+            guard args.first == "false" else { return [:] }
             return ["functions": ["ids": ["episodes": "selectup"]]]
         case "season-menu":
             return seasonMenu(Array(args))
@@ -250,7 +269,7 @@ struct PosterBrowser {
         case "mark", "mark-season":
             return await markEpisode(Array(args), sessionKey: sessionKey, wholeSeason: command == "mark-season")
         case "history":
-            return await changeBrowseHistory(Array(args))
+            return await changeBrowseHistory(Array(args), sessionKey: sessionKey)
         default:
             break
         }
@@ -294,14 +313,31 @@ struct PosterBrowser {
         do {
             let soundKey = key + "-selection-sound"
             if command == "begin" {
-                let change = begin(request)
+                var change = begin(request)
                 if !change.isEmpty {
+                    if request.scope == "catalog" || request.scope == "zoom-catalog" {
+                        let launchKey = sessionKey + "-launch-grid"
+                        if request.fields.dropFirst(3).first == "launch" {
+                            try store.cache(token, launchKey)
+                        } else if let posters = launchPosters(sessionKey), pending(launchKey, posters.token) {
+                            try store.cache(Data(), launchKey)
+                            change["pulse"] = ["interval": 0]
+                        } else {
+                            try store.cache(Data(), launchKey)
+                        }
+                    }
                     if ["title", "season"].contains(request.scope) {
                         try store.cache(Data(), previewKey)
                         try store.cache(Data(), filesKey)
                         try store.cache(Data(), sessionKey + "-episode-page")
+                        try store.cache(Data(), sessionKey + "-episode-page-ready")
                         if let card = decode(Card.self, request.fields.first), card.media.type == .series {
                             try store.cache(Data(), episodeRowsKey(sessionKey, media: card.media))
+                            if request.scope == "title",
+                               let cached = PosterArtwork(store: store).cachedTitleHero(card.media), cached.poster != nil,
+                               let record = try? JSONEncoder().encode(cached) {
+                                try? store.cache(record, episodeRailArtworkKey(sessionKey, media: card.media))
+                            }
                         }
                     } else if request.scope == "episode" {
                         try store.cache(Data(), filesKey)
@@ -341,7 +377,7 @@ struct PosterBrowser {
             if shouldPlaySound { try? store.cache(Data(), soundKey) }
             let isEpisode = request.scope == "episode"
             async let sound: Void = shouldPlaySound ? playSelectionSound(episode: isEpisode) : ()
-            let change = try await load(request, sessionKey: sessionKey)
+            let change = try await load(request, sessionKey: sessionKey, token: token)
             await sound
             return pending(key, token) ? change : [:]
         } catch let error as PopcornError {
@@ -365,13 +401,83 @@ struct PosterBrowser {
         decode([Int].self, encoded)?.filter { $0 > 0 }
     }
 
+    private func pruneLaunchCache() {
+        let marker = "browse-cache-maintenance"
+        guard (try? store.cached(Bool.self, marker, lifetime: 3_600)) == nil else { return }
+        do {
+            try store.prune([
+                ("browser-", 86_400), ("catalog-search-", 900),
+                (StreamQualityArtwork.cachePrefix, 604_800),
+                (StreamMetadataArtwork.cachePrefix, 604_800),
+                (EpisodeStillArtwork.cachePrefix, 604_800),
+            ] + PosterArtwork.cacheRetention)
+            try store.cache(Data("true".utf8), marker)
+        } catch {}
+    }
+
+    private func launchPosters(_ sessionKey: String) -> LaunchPosters? {
+        try? store.cached(LaunchPosters.self, sessionKey + "-launch-posters", lifetime: 60)
+    }
+
+    private func fetchLaunchPosters(sessionKey: String) async {
+        let key = sessionKey + "-launch-posters"
+        let launchKey = sessionKey + "-launch-grid"
+        guard let expected = try? Data(contentsOf: store.settings.cacheDirectory.appendingPathComponent(launchKey)),
+              !expected.isEmpty else { return }
+        // The launch catalog action and artwork worker are both asynchronous.
+        let deadline = ContinuousClock.now + .seconds(12)
+        while pending(launchKey, expected), ContinuousClock.now < deadline {
+            if var state = launchPosters(sessionKey), state.token == expected {
+                guard !state.finished else { return }
+                let missing = state.cards.indices.filter { state.cards[$0].artwork == nil }
+                _ = await PosterArtwork(store: store).paths(for: missing.map { state.cards[$0].media }) { offset, path in
+                    guard let path, pending(launchKey, expected) else { return }
+                    state.cards[missing[offset]].artwork = path
+                    state.revision += 1
+                    if let payload = try? JSONEncoder().encode(state) { try? store.cache(payload, key) }
+                }
+                if pending(launchKey, expected) {
+                    state.finished = true
+                    if let payload = try? JSONEncoder().encode(state) { try? store.cache(payload, key) }
+                }
+                return
+            }
+            try? await Task.sleep(for: .milliseconds(80))
+        }
+    }
+
+    private func launchPosterProgress(sessionKey: String, revision: Int) -> UI {
+        guard let state = launchPosters(sessionKey), pending(sessionKey + "-launch-grid", state.token) else { return [:] }
+        guard state.revision != revision || state.finished else { return [:] }
+        var output: UI = [:]
+        if state.revision != revision, let cards = try? encode(state.cards) {
+            var fields: UI = [:]
+            for (index, card) in state.cards.enumerated() {
+                if let path = card.artwork { fields["posterArtwork\(index)"] = ["image": image(path)] }
+            }
+            output = update(fields, variables: ["cards": cards, "launchPosterRevision": String(state.revision)],
+                            relayout: false)
+        }
+        if state.finished { output["pulse"] = ["interval": 0] }
+        return output
+    }
+
+    private func cachedLaunchPage(mode: String, query: String, layout: BrowserZoom,
+                                  lifetime: TimeInterval) -> (cards: [Card], total: Int)? {
+        guard query.isEmpty, let type = MediaType(rawValue: mode),
+              let titles = client.cachedTrending(type, lifetime: lifetime) else { return nil }
+        var seen = Set<String>()
+        let unique = titles.filter { $0.type == type && $0.hasTitleID && seen.insert($0.id).inserted }
+        let artwork = PosterArtwork(store: store)
+        let cards = unique.prefix(layout.pageSize).map {
+            Card(media: $0, artwork: artwork.cachedPoster(for: $0), resume: nil, fromHistory: nil)
+        }
+        // Show the in-cache page immediately when there is artwork to see.
+        guard cards.contains(where: { $0.artwork != nil }) else { return nil }
+        return (cards, unique.count)
+    }
+
     private func initialize(_ input: String) -> UI {
-        try? store.prune(prefix: "browser-", lifetime: 86_400)
-        try? store.prune(prefix: "catalog-search-", lifetime: 900)
-        try? store.prune(prefix: StreamQualityArtwork.cachePrefix, lifetime: 604_800)
-        try? store.prune(prefix: StreamMetadataArtwork.cachePrefix, lifetime: 604_800)
-        try? store.prune(prefix: EpisodeStillArtwork.cachePrefix, lifetime: 604_800)
-        PosterArtwork(store: store).prune()
         var query = input.trimmingCharacters(in: .whitespacesAndNewlines)
         var mode = store.settings.defaultMediaType.rawValue
         for type in MediaType.allCases {
@@ -396,10 +502,28 @@ struct PosterBrowser {
         fields.merge(categoryAppearance(mode)) { _, new in new }
         fields.merge(browseControlFocus("search")) { _, new in new }
         fields["rightBoundary"] = ["shortcuts": searchBoundaryShortcuts(for: query)]
-        var output = update(fields, variables: ["session": UUID().uuidString, "page": "0", "category": mode,
-                                               "zoom": String(index), "gridCount": "0", "gridIndex": "0",
-                                               "cards": "[]", "selectedCard": "", "focusPosters": false,
-                                               "gridBorderWidth": 0, "gridFocusInset": "#FFFFFF00"])
+        var variables: UI = ["session": UUID().uuidString, "page": "0", "category": mode,
+                             "zoom": String(index), "gridCount": "0", "gridIndex": "0",
+                             "cards": "[]", "selectedCard": "", "focusPosters": false,
+                             "gridBorderWidth": 0, "gridFocusInset": "#FFFFFF00"]
+        var replacements: UI = [:]
+        if let page = cachedLaunchPage(mode: mode, query: query, layout: layout, lifetime: 86_400),
+           let first = page.cards.first, let encoded = try? encode(page.cards), let selected = try? encode(first),
+           let grid = try? posterGrid(page.cards, selected: 0, layout: layout, focus: "{var:focusPosters}"),
+           let pointer = try? posterPointer(page.cards, layout: layout) {
+            fields.merge(browseHeading(mode, query: query, feed: .trending, layout: layout)) { _, new in new }
+            fields.merge(posterCaptionFields(posterCaption(first, layout: layout))) { _, new in new }
+            fields["range"] = ["text": "1–\(page.cards.count) of \(page.total)"]
+            fields["posterSpinner"] = ["hidden": true]
+            fields["posterStatus"] = ["hidden": true]
+            fields["next"] = ["enabled": page.cards.count < page.total]
+            variables["gridCount"] = String(page.cards.count)
+            variables["cards"] = encoded
+            variables["selectedCard"] = selected
+            replacements = ["posters": grid, "posterPointer": pointer]
+        }
+        var output = update(fields, variables: variables)
+        if !replacements.isEmpty { output["replace"] = ["ids": replacements] }
         output["window"] = layout.resize
         return output
     }
@@ -411,16 +535,30 @@ struct PosterBrowser {
             guard values.count >= 5, request.scope != "zoom-catalog" || values.count == 6 else { return [:] }
             let zoom = request.scope == "zoom-catalog" ? BrowserZoom.step(from: values[4], direction: values[3])
                 : BrowserZoom.index(values[4])
-            let fields: UI = [
+            let layout = BrowserZoom.layout(at: zoom)
+            if values[3] == "launch",
+               let cached = cachedLaunchPage(mode: values[1], query: values[0], layout: layout, lifetime: 900),
+               cached.cards.allSatisfy({ $0.artwork != nil }) {
+                // Preload already displayed the entire fresh page.
+                return [:]
+            }
+            let showsCachedPage = values[3] == "launch" &&
+                cachedLaunchPage(mode: values[1], query: values[0], layout: layout, lifetime: 86_400) != nil
+            var fields: UI = [
                 "movieFeedOverlay": ["hidden": true],
                 "range": ["text": ""],
                 "posterSpinner": ["hidden": false],
                 "posterStatus": ["hidden": true],
                 "previous": ["enabled": false], "next": ["enabled": false],
             ]
+            if showsCachedPage {
+                fields.removeValue(forKey: "range")
+                fields.removeValue(forKey: "posterSpinner")
+                fields.removeValue(forKey: "next")
+            }
             let paging = ["next", "previous", "feed"].contains(values[3])
             var appearance = fields.merging(categoryAppearance(values[1])) { _, new in new }
-            appearance.merge(browseHeading(values[1], query: values[0], feed: request.feed, layout: BrowserZoom.layout(at: zoom))) { _, new in new }
+            appearance.merge(browseHeading(values[1], query: values[0], feed: request.feed, layout: layout)) { _, new in new }
             if request.scope == "catalog" && values[3] == "reset" {
                 appearance["rightBoundary"] = ["shortcuts": searchBoundaryShortcuts(for: values[0])]
             }
@@ -452,9 +590,11 @@ struct PosterBrowser {
                 "liveEpisodeRail": ["hidden": true],
             ].merging(waitingForStreams(focus: !isSeries)) { _, new in new }
             changes.merge(posterCaptionFields(posterCaption(card, layout: layout))) { _, new in new }
-            changes.merge(movieArtwork(nil, title: media.name, series: isSeries)) { _, new in new }
+            let cachedHero = isSeries ? PosterArtwork(store: store).cachedTitleHero(media) : nil
+            changes.merge(movieArtwork(cachedHero, title: media.name, series: isSeries)) { _, new in new }
             if isSeries {
-                changes.merge(seriesPreviewIdentity(media, artwork: nil, awaitingArtwork: media.hasTitleID)) { _, new in new }
+                changes.merge(seriesPreviewIdentity(media, artwork: cachedHero,
+                                                    awaitingArtwork: cachedHero == nil && media.hasTitleID)) { _, new in new }
             }
             changes.merge(movieRatings(tmdb: nil, imdb: nil, hidden: isSeries)) { _, new in new }
             if !isSeries { changes["movieTitle"] = ["text": media.name, "hidden": false] }
@@ -462,11 +602,6 @@ struct PosterBrowser {
             changes.merge(seriesLayer(files: !isSeries, series: isSeries)) { _, new in new }
             changes.merge(detailGeometry(series: isSeries, zoom: zoom, layout: layout)) { current, geometry in
                 (current as? UI ?? [:]).merging(geometry as? UI ?? [:]) { _, new in new }
-            }
-            if isSeries, var back = changes["detailBack"] as? UI {
-                back["focus"] = true
-                back["background"] = categoryFocusSurface
-                changes["detailBack"] = back
             }
             if index != previous {
                 changes["posterTile\(previous)"] = posterFocusStyle(false)
@@ -516,10 +651,11 @@ struct PosterBrowser {
         }
     }
 
-    private func load(_ request: Request, sessionKey: String) async throws -> UI {
+    private func load(_ request: Request, sessionKey: String, token: Data) async throws -> UI {
         let values = request.fields
         if request.scope == "catalog" || request.scope == "zoom-catalog" {
-            return try await catalog(values, zooming: request.scope == "zoom-catalog", feed: request.feed)
+            return try await catalog(values, zooming: request.scope == "zoom-catalog", feed: request.feed,
+                                     launch: values[3] == "launch" ? (sessionKey, token) : nil)
         }
         guard let card = decode(Card.self, values.first) else { return [:] }
         switch request.scope {
@@ -593,7 +729,8 @@ struct PosterBrowser {
         }
     }
 
-    private func catalog(_ fields: [String], zooming: Bool, feed: BrowseFeed? = nil) async throws -> UI {
+    private func catalog(_ fields: [String], zooming: Bool, feed: BrowseFeed? = nil,
+                         launch: (session: String, token: Data)? = nil) async throws -> UI {
         let query = fields[0].trimmingCharacters(in: .whitespacesAndNewlines)
         let mode = fields[1]
         let mediaType = MediaType(rawValue: mode) ?? .movie
@@ -638,7 +775,8 @@ struct PosterBrowser {
             slice = Array(cards.dropFirst(page * pageSize).prefix(pageSize))
         }
         let start = page * pageSize
-        let artwork = await artworks.paths(for: slice.map(\.0))
+        let artwork = launch == nil ? await artworks.paths(for: slice.map(\.0))
+            : slice.map { artworks.cachedPoster(for: $0.0) }
         let visible = slice.enumerated().map {
             Card(media: $0.element.0, artwork: artwork[$0.offset], resume: $0.element.1,
                  fromHistory: recent ? true : nil)
@@ -666,6 +804,17 @@ struct PosterBrowser {
                                         "gridCount": String(visible.count), "cards": try encode(visible),
                                         "selectedCard": visible.isEmpty ? "" : try encode(visible[selected])])
         output["replace"] = ["ids": ["posters": grid, "posterPointer": try posterPointer(visible, layout: layout)]]
+        if let launch {
+            let finished = visible.allSatisfy { $0.artwork != nil }
+            let state = LaunchPosters(token: launch.token, cards: visible, finished: finished)
+            try store.cache(JSONEncoder().encode(state), launch.session + "-launch-posters")
+            if !finished {
+                output["pulse"] = [
+                    "src": "run", "args": ["ui", "launch-poster-progress", "{var:session}", "{var:launchPosterRevision}"],
+                    "interval": 0.20,
+                ]
+            }
+        }
         if zooming { output["window"] = layout.resize }
         return output
     }
@@ -913,7 +1062,7 @@ struct PosterBrowser {
             ?? "poster.png"
         let selection = selected ?? (try? store.cached(String.self, sessionKey + "-episode-rail-selection", lifetime: 86_400))
         let index = rows.firstIndex { $0["uid"] == selection } ?? 0
-        for (token, value) in [("@COLOR@", tint), ("@POSTER@", "url('"+source+"')"), ("@HEIGHT@", String(height)),
+        for (token, value) in [("@COLOR@", tint), ("@POSTER@", source), ("@HEIGHT@", String(height)),
                                ("@COUNT@", "\(count) " + (count == 1 ? "episode" : "episodes")),
                                ("@SELECTED@", String(index)), ("@ROWS@", cells)] {
             html = html.replacingOccurrences(of: token, with: value)
@@ -923,7 +1072,8 @@ struct PosterBrowser {
               let page = try? JSONEncoder().encode(name),
               (try? store.cache(page, sessionKey + "-episode-page")) != nil else { return nil }
         let url = store.settings.cacheDirectory.appendingPathComponent(name)
-        var changes: UI = ["src": url.path, "hidden": false]
+        let readyPage = try? store.cached(String.self, sessionKey + "-episode-page-ready", lifetime: 86_400)
+        var changes: UI = ["src": url.path, "hidden": false, "opacity": readyPage == name ? 1 : 0]
         if takeFocus { changes["focus"] = true }
         return changes
     }
@@ -1083,7 +1233,7 @@ struct PosterBrowser {
         let media = card.media
         let arguments = ["title", payloads[index], String(index), "{var:gridIndex}", "{var:zoom}"]
         let artwork: UI = [
-            "type": "imageview", "resize": "fit", "cornerradius": BrowserZoom.posterRadius,
+            "type": "imageview", "id": "posterArtwork\(index)", "resize": "fit", "cornerradius": BrowserZoom.posterRadius,
             "image": image(card.artwork), "constraints": ["region": "top", "size": ["height": layout.posterHeight]],
         ]
         let showsFocus = index == selected && !(focusGrid is Bool)
@@ -1280,13 +1430,9 @@ struct PosterBrowser {
             "seasonControl": ["background": target == "season" ? seasonFocusSurface : seasonSurface],
             "detailBack": ["background": categorySurface],
         ]
-        if target == "back" {
-            fields["detailBack"] = ["background": categoryFocusSurface, "focus": true]
-        } else {
-            let focusTarget = target == "episodes" && sessionKey.map(liveEpisodeRailIsActive) == true
-                ? "liveEpisodeRail" : target
-            fields[focusTarget] = ["focus": true]
-        }
+        let focusTarget = target == "episodes" && sessionKey.map(liveEpisodeRailIsActive) == true
+            ? "liveEpisodeRail" : target
+        fields[focusTarget] = ["focus": true]
         return fields
     }
 
@@ -1529,7 +1675,7 @@ struct PosterBrowser {
                 "category": ["accessibility": ["label": "Browse category, \(name)"]]]
     }
 
-    private func changeBrowseHistory(_ fields: [String]) async -> UI {
+    private func changeBrowseHistory(_ fields: [String], sessionKey: String) async -> UI {
         guard fields.count == 6 || fields.count == 7 else { return [:] }
         do {
             switch fields[0] {
@@ -1544,8 +1690,13 @@ struct PosterBrowser {
             default:
                 return [:]
             }
-            return try await catalog([fields[2], "recent", fields[3], "history", fields[4], fields[5]],
-                                     zooming: false)
+            let launchKey = sessionKey + "-launch-grid"
+            let stopLaunchPulse = launchPosters(sessionKey).map { pending(launchKey, $0.token) } == true
+            if stopLaunchPulse { try store.cache(Data(), launchKey) }
+            var change = try await catalog([fields[2], "recent", fields[3], "history", fields[4], fields[5]],
+                                           zooming: false)
+            if stopLaunchPulse { change["pulse"] = ["interval": 0] }
+            return change
         } catch {
             return update(["posterStatus": ["text": "Popped couldn’t update watch history.", "hidden": false]])
         }

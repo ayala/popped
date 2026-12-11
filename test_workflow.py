@@ -1037,8 +1037,8 @@ def check_native_fixture(app, event, requests):
     assert ui_ids(menu)["seasonMenu"]["constraints"]["size"] == {"height": 97, "width": 195}
     frost = Path(ui_ids(menu)["seasonMenuFrost"]["image"]["src"])
     assert struct.unpack(">II", frost.read_bytes()[16:24]) == (390, 194)
-    back_focus = ui_ids(app.ui("episode-up", session, "true"))["detailBack"]
-    assert back_focus["focus"] is True and back_focus["background"]["dark"] == "#FFFFFF45"
+    assert app.ui("episode-up", session, "true") == {}
+    assert app.ui("series-focus", session, "back", "series") == {}
     assert app.ui("episode-up", session, "false")["functions"]["ids"]["episodes"] == "selectup"
     assert [(item["seasonChoiceText.text"], item["number"]) for item in choices["data"]["src"]] == [
         ("Season 1", "1"), ("Season 2", "2"),
@@ -1321,7 +1321,7 @@ def main(offline, package_path):
         assert ui["episodePreview"]["components"][0]["id"] == "episodeHero"
         assert [part["id"] for part in ui["episodeHero"]["components"][:2]] == ["episodeThumb", "seriesPreviewWash"]
         assert any(binding["shortcut"] == "⌘R" for binding in ui["streamPanel"]["shortcuts"])
-        assert ui["detailBack"]["focusable"] is True and ui["backIcon"]["type"] == "imageview"
+        assert ui["detailBack"]["focusable"] is False and ui["backIcon"]["type"] == "imageview"
         assert ui["backIcon"]["image"] == {"type": "file", "src": "back-chevron.svg", "size": {"width": 10}}
         assert ui["detailBack"]["constraints"]["size"] == {"width": 42, "height": 42}
         assert {event["triggers"] for event in ui["episodes"]["events"]} == {"changed", "actioned"}
@@ -1344,12 +1344,11 @@ def main(offline, package_path):
             )
             list_shortcuts = {binding["shortcut"] for binding in container["shortcuts"]}
             assert "→" not in list_shortcuts
-            assert ("←" in list_shortcuts) == (list_id == "episodes")
-            assert {"↑", "↓", "↩"} <= list_shortcuts
+            assert {"↑", "↓", "←", "↩"} <= list_shortcuts
         assert {entry["shortcut"] for entry in ui["seasonMenu"]["shortcuts"]}.isdisjoint({"⎋", "←"})
         rail = (packaged / UI_PACKAGE / "episode-rail.html").read_text()
         assert "ArrowLeft: () => report('go-back')" in rail and "ArrowRight:" not in rail
-        assert "focus-season" in rail and "focus-back" in rail
+        assert "focus-season" in rail and "focus-back" not in rail
         assert ui["browseKeys"]["text"].startswith("⌘L Search   ·   ⌘↑/⌘↓ Switch Media")
         assert ui["historyBrowseKeys"]["text"] == ui["browseKeys"]["text"]
         browse_search = next(binding["action"] for binding in ui["browser"]["shortcuts"] if binding["shortcut"] == "⌘L")

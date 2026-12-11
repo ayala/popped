@@ -3,7 +3,7 @@
 * { box-sizing:border-box }
 body { margin:0; background:@COLOR@; color:#ffffffe8; font-family:-apple-system,sans-serif; }
 #poster { position:absolute; inset:0 0 auto; height:150vw;
-    background-image:@POSTER@; background-position:center top; background-size:100% 100%; background-repeat:no-repeat }
+    background-image:url("@POSTER@"); background-position:center top; background-size:100% 100%; background-repeat:no-repeat }
 #summary { position:absolute; bottom:calc(@HEIGHT@px + 24px); left:19px; color:#ffffffa8; font-size:11px; font-weight:600 }
 #list { position:absolute; inset:auto 17px 14px 14px; height:@HEIGHT@px; overflow:auto; padding-right:10px; outline:none; scroll-snap-type:y proximity }
 .episode { position:relative; height:53px; margin-bottom:3px; padding:8px 9px 8px 10px; border-radius:8px;
@@ -50,15 +50,12 @@ list.addEventListener('keydown', event => {
     if (event.metaKey || event.altKey || event.ctrlKey) return;
     if (event.key === 'Tab') {
         event.preventDefault();
-        report(event.shiftKey ? 'focus-back' : 'focus-season');
+        report('focus-season');
         return;
     }
     if (event.shiftKey) return;
     const action = {
-        ArrowUp: () => {
-            if (selected > 0) select(selected - 1, true);
-            else if (!event.repeat) report('focus-back');
-        },
+        ArrowUp: () => select(selected - 1, true),
         ArrowDown: () => select(selected + 1, true),
         ArrowLeft: () => report('go-back'),
         Enter: () => report('open-sources'),
@@ -99,4 +96,18 @@ document.addEventListener('keydown', event => {
 });
 select(@SELECTED@, true);
 list.focus({preventScroll:true});
+// Keep the native poster visible until WebKit has decoded the replacement.
+const poster = new Image();
+poster.src = '@POSTER@';
+poster.decode().catch(() => {}).then(() => {
+    let announced = false;
+    const ready = () => {
+        if (announced) return;
+        announced = true;
+        report('ready');
+    };
+    requestAnimationFrame(() => requestAnimationFrame(ready));
+    // WebKit can defer animation frames while the view is transparent.
+    setTimeout(ready, 100);
+});
 </script>

@@ -57,8 +57,22 @@ struct Client {
     let settings: Settings
     let store: Store
 
+    private func trendingRoute(_ type: MediaType) -> String {
+        "catalog/\(type.rawValue)/top.json"
+    }
+
     func trending(_ type: MediaType) async throws -> [Media] {
-        let response: Catalog = try await catalog("catalog/\(type.rawValue)/top.json", lifetime: 900)
+        let response: Catalog = try await catalog(trendingRoute(type), lifetime: 900)
+        return trendingTitles(response, type: type)
+    }
+
+    func cachedTrending(_ type: MediaType, lifetime: TimeInterval) -> [Media]? {
+        let url = "\(settings.catalogBase.absoluteString)/\(trendingRoute(type))"
+        return (try? store.cached(Catalog.self, "metadata-\(digest(url))", lifetime: lifetime))
+            .map { trendingTitles($0, type: type) }
+    }
+
+    private func trendingTitles(_ response: Catalog, type: MediaType) -> [Media] {
         guard type == .series else { return response.metas }
         let excludedGenres: Set<String> = ["news", "talk", "talk show", "talk-show", "game show", "game-show", "gameshow", "quiz show", "quiz-show"]
         return response.metas.filter { title in
@@ -325,10 +339,16 @@ struct Store {
     }
 
     func prune(prefix: String, lifetime: TimeInterval) throws {
+        try prune([(prefix, lifetime)])
+    }
+
+    func prune(_ rules: [(prefix: String, lifetime: TimeInterval)]) throws {
         let directory = settings.cacheDirectory
         try makePrivate(directory)
-        for entry in try files.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.contentModificationDateKey])
-            where entry.lastPathComponent.hasPrefix(prefix) && (try? fresh(entry, lifetime: lifetime)) == false {
+        for entry in try files.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.contentModificationDateKey]) {
+            let name = entry.lastPathComponent
+            guard let rule = rules.first(where: { name.hasPrefix($0.prefix) }),
+                  (try? fresh(entry, lifetime: rule.lifetime)) == false else { continue }
             try? files.removeItem(at: entry)
         }
     }

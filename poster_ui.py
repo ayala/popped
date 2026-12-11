@@ -139,7 +139,7 @@ def dataview(identifier, root, height, *, row_insets=None, **props):
 
 
 def browse_request(direction="reset", mode="{var:category}"):
-    page = "0" if direction == "reset" else "{var:page}"
+    page = "0" if direction in ("reset", "launch") else "{var:page}"
     return request("catalog", "{value:search.text}", mode, page, direction, "{var:zoom}")
 
 
@@ -424,15 +424,15 @@ def browser():
                 constraints={"insets": WINDOW_CONTENT_INSETS}, shortcuts=keys)
 
 
-def season_picker(focus_episodes, focus_back):
+def season_picker(focus_episodes):
     open_menu = session_script("season-menu", "{var:seasons}", "{var:seasonNumber}", "{var:zoom}", "{var:episodeStillPath}")
     dismiss = session_script("series-focus", "season", "{var:detailMode}")
     select = [focus_episodes, *request("season", "{var:card}", "{value:seasonChoices.selected.number}",
                                       "{var:seasonNumber}")]
     trigger = picker_trigger("season", "seasonControl", "season", "Season", open_menu, [
         shortcut("↩", open_menu), shortcut("␣", open_menu),
-        shortcut("↓", focus_episodes), shortcut("←", focus_back), shortcut("↑", focus_back),
-        *tab_keys(focus_episodes), *tab_keys(focus_back, backwards=True),
+        shortcut("↓", focus_episodes), shortcut("←", focus_episodes), shortcut("↑", focus_episodes),
+        *tab_keys(focus_episodes), *tab_keys(focus_episodes, backwards=True),
     ], enabled=False, accessibility={"label": "Select season"}, tooltip="Select season")
     season_icon = category_image("film-season")
     icon = {"type": "imageview", "id": "seasonChoiceIcon", "resize": "centre",
@@ -499,7 +499,6 @@ def detail():
     open_streams = request("open-streams", *selected_episode)
     focus_season = session_script("series-focus", "season", "{var:detailMode}")
     focus_episodes = session_script("series-focus", "episodes", "{var:detailMode}")
-    focus_back = session_script("series-focus", "back", "{var:detailMode}")
     episode_up = session_script("episode-up", "{value:episodes.selected.first}")
     episode_labels = view("border", [
         region(label("episodeName", size=14, weight="semibold"), "top", {"height": 20}, right=13, left=1),
@@ -524,10 +523,10 @@ def detail():
     episodes["cell"]["selected"]["episodeFrost.opacity"] = 1
     episode_keys = view("stack", [episodes], shortcuts=[
         shortcut("↑", episode_up), shortcut("↓", function("episodes", "selectdown")),
-        shortcut("←", back), *tab_keys(focus_back, backwards=True),
+        shortcut("←", back), *tab_keys(focus_season, backwards=True),
         shortcut("↩", open_streams), shortcut("␣", open_streams), *tab_keys(focus_season),
     ])
-    season_control, season_overlay = season_picker(focus_episodes, focus_back)
+    season_control, season_overlay = season_picker(focus_episodes)
     episode_pane = view("border", [
         region(label("seasonSummary", size=11, secondary=True), "top", {"height": 24}, left=5, bottom=5),
         region(episode_keys, "centre"),
@@ -677,7 +676,7 @@ def detail():
                                    "streamDownloadButton.hidden": False}
     stream_keys = view("stack", [streams], shortcuts=[
         shortcut("↑", function("streams", "selectup")), shortcut("↓", function("streams", "selectdown")),
-        shortcut("↩", activate), shortcut("⌘⇧↓", download),
+        shortcut("←", back), shortcut("↩", activate), shortcut("⌘⇧↓", download),
     ])
     refresh = request("streams", "{var:card}", "{var:requestedEpisode}", "{var:detailLayer}")
     stream_panel = view("border", [
@@ -732,11 +731,9 @@ def detail():
                          cornerradius=20, cliptobounds=True)
     back_icon = {"type": "imageview", "id": "backIcon", "resize": "centre",
                  "image": {"type": "file", "src": "back-chevron.svg", "size": {"width": 10}}}
-    forward = session_script("focus-detail", "{var:detailMode}", "{var:detailLayer}")
-    back_button = view("stack", [back_icon], id="detailBack", focusable=True, vetomovablebybackground=True,
+    back_button = view("stack", [back_icon], id="detailBack", focusable=False, vetomovablebybackground=True,
                        background=PICKER_SURFACE, cornerradius=9, events=[event("mousedown", back)],
-                       accessibility={"label": "Back to poster grid"}, tooltip="Return to the poster grid",
-                       shortcuts=[shortcut("↩", back), shortcut("↓", forward), *tab_keys(forward)])
+                       accessibility={"label": "Back to poster grid"}, tooltip="Return to the poster grid")
     back_button["constraints"] = {"position": "topleft", "size": {"width": 42, "height": 42}, "insets": {"top": 8}}
     series_navigation = view("stack", [episode_pane], id="seriesNavigation", hidden=True, cliptobounds=True)
     rail = {"type": "webkitview", "id": "liveEpisodeRail", "hidden": True,
@@ -781,7 +778,11 @@ def ui_definition(bundle):
             "movablebybackground": True,
             "root": view("stack", [browser(), detail()], id="root", background=None,
                          events=[event("preload", script("init", "{var:query}")),
-                                 event("launched", browse_request())]),
+                                 event("launched", [
+                                     *browse_request("launch"),
+                                     session_script("launch-poster-fetch", background=True),
+                                     session_script("launch-maintenance", background=True),
+                                 ])]),
         },
     }
 
