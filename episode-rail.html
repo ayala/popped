@@ -1,0 +1,103 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Episodes</title>
+<style>
+* { box-sizing:border-box }
+body { margin:0; background:@COLOR@; color:#ffffffe8; font-family:-apple-system,sans-serif; }
+#poster { position:absolute; inset:0 0 auto; height:150vw;
+    background-image:@POSTER@; background-position:center top; background-size:100% 100%; background-repeat:no-repeat }
+#summary { position:absolute; bottom:calc(@HEIGHT@px + 24px); left:19px; color:#ffffffa8; font-size:11px; font-weight:600 }
+#list { position:absolute; inset:auto 17px 14px 14px; height:@HEIGHT@px; overflow:auto; padding-right:10px; outline:none; scroll-snap-type:y proximity }
+.episode { position:relative; height:53px; margin-bottom:3px; padding:8px 9px 8px 10px; border-radius:8px;
+    font-weight:650; font-size:14px; line-height:20px; text-overflow:ellipsis; overflow:hidden; white-space:nowrap; scroll-snap-align:start }
+.episode:last-child { margin-bottom:0 }
+.episode:has(> .watched) { padding-right:22px }
+.episode .watched { position:absolute; top:6px; right:6px }
+.episode .watched svg { display:block; width:13px; height:13px }
+.episode small { display:block; color:#ffffffa8; font-size:11px; line-height:17px }
+.episode[aria-selected=true] { background:rgba(255,255,255,.15); -webkit-backdrop-filter:blur(16px); backdrop-filter:blur(16px) }
+#menu { position:fixed; margin:0; background:#292929; border:1px solid #ffffff44; border-radius:7px; padding:4px; z-index:1 }
+#menu button { display:block; padding:7px 12px; width:100%; border:none; background:transparent; color:white; text-align:left }
+#menu button:hover,#menu button:focus { background:#ffffff2b }
+::-webkit-scrollbar { width:10px }
+::-webkit-scrollbar-thumb { background:#ffffff88; border-radius:8px }
+::-webkit-scrollbar-track { background:#ffffff0a; border-radius:8px }
+</style>
+<div id="poster"></div><div id="summary">@COUNT@</div>
+<div id="list" role="listbox" aria-label="Episodes in this season" tabindex="0">@ROWS@</div>
+<div id="menu" role="menu" hidden>
+<button data-command="mark" role="menuitem">Toggle Watched</button>
+<button data-command="mark-season" role="menuitem">Mark Season as Watched</button>
+</div>
+<script>
+const list = document.querySelector('#list');
+const menu = document.querySelector('#menu');
+const rows = Array.from(list.children);
+let selected = -1;
+let revision = 0;
+function report(command) {
+    history.replaceState({}, '', '#' + command + '/' + selected + '/' + (++revision));
+}
+function select(index, reveal) {
+    if (index < 0 || index >= rows.length || selected === index) return;
+    if (selected >= 0) rows[selected].setAttribute('aria-selected', 'false');
+    selected = index;
+    const row = rows[index];
+    row.setAttribute('aria-selected', 'true');
+    list.setAttribute('aria-activedescendant', row.id);
+    if (reveal) row.scrollIntoView({block:'nearest'});
+    report('select');
+}
+list.addEventListener('keydown', event => {
+    if (event.metaKey || event.altKey || event.ctrlKey) return;
+    if (event.key === 'Tab') {
+        event.preventDefault();
+        report(event.shiftKey ? 'focus-back' : 'focus-season');
+        return;
+    }
+    if (event.shiftKey) return;
+    const action = {
+        ArrowUp: () => {
+            if (selected > 0) select(selected - 1, true);
+            else if (!event.repeat) report('focus-back');
+        },
+        ArrowDown: () => select(selected + 1, true),
+        ArrowLeft: () => report('go-back'),
+        ArrowRight: () => report('focus-season'),
+        Enter: () => report('open-sources'),
+        ' ': () => report('open-sources')
+    }[event.key];
+    if (action) { event.preventDefault(); action(); }
+});
+function clickedRow(event) { return event.target.closest('.episode'); }
+list.addEventListener('click', event => {
+    const row = clickedRow(event);
+    if (row) { list.focus({preventScroll:true}); select(Number(row.dataset.index), false); }
+});
+list.addEventListener('dblclick', event => { if (clickedRow(event)) report('open-sources'); });
+list.addEventListener('contextmenu', event => {
+    const row = clickedRow(event);
+    if (!row) return;
+    event.preventDefault();
+    select(Number(row.dataset.index), false);
+    menu.hidden = false;
+    menu.style.left = Math.min(event.clientX, innerWidth-menu.offsetWidth) + 'px';
+    menu.style.top = Math.min(event.clientY, innerHeight-menu.offsetHeight) + 'px';
+    menu.querySelector('button').focus();
+});
+menu.addEventListener('click', event => {
+    if (event.target.dataset.command) {
+        report(event.target.dataset.command);
+        menu.hidden = true;
+        list.focus({preventScroll:true});
+    }
+});
+document.addEventListener('pointerdown', event => { if (!menu.contains(event.target)) menu.hidden = true; });
+document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !menu.hidden) {
+        menu.hidden = true;
+        list.focus({preventScroll:true});
+        event.stopPropagation();
+    }
+});
+select(@SELECTED@, true);
+list.focus({preventScroll:true});
+</script>
