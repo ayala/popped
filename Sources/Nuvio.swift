@@ -36,14 +36,14 @@ struct NuvioRepository: Decodable {
         } else {
             guard let remote = webURL(settings.nuvioRepository),
                   NuvioHTTP.permits(remote, hosts: [remote.host?.lowercased() ?? ""], testOrigin: testOrigin) else {
-                throw PopcornError("Enter an HTTPS Nuvio repository manifest URL in Configure Workflow.")
+                throw PoppedError("Enter an HTTPS Nuvio repository manifest URL in Configure Workflow.")
             }
             repositoryURL = remote
         }
         let hosts = Set([repositoryURL.host?.lowercased() ?? ""] + settings.nuvioHosts)
         let manifest = try await resource(repositoryURL, hosts: hosts, testOrigin: testOrigin)
         guard let repository = try? JSONDecoder().decode(Self.self, from: manifest) else {
-            throw PopcornError("This URL didn’t return a Nuvio plugin repository.")
+            throw PoppedError("This URL didn’t return a Nuvio plugin repository.")
         }
         let requested = settings.nuvioProviderIDs
         let applicable = repository.scrapers.filter { provider in
@@ -53,7 +53,7 @@ struct NuvioRepository: Decodable {
         let providers = requested.isEmpty ? Array(applicable.prefix(1)) : applicable
         guard !providers.isEmpty else {
             if !requested.isEmpty && !repository.scrapers.contains(where: { requested.contains($0.id) }) {
-                throw PopcornError("Those provider IDs weren’t found in the Nuvio repository.")
+                throw PoppedError("Those provider IDs weren’t found in the Nuvio repository.")
             }
             return []
         }
@@ -67,17 +67,17 @@ struct NuvioRepository: Decodable {
                         guard let url = URL(string: provider.filename, relativeTo: repositoryURL)?.absoluteURL,
                               url.pathExtension.lowercased() == "js",
                               url.isFileURL == repositoryURL.isFileURL else {
-                            throw PopcornError("A Nuvio provider has an invalid script URL.")
+                            throw PoppedError("A Nuvio provider has an invalid script URL.")
                         }
                         if url.isFileURL {
                             let folder = repositoryURL.deletingLastPathComponent().resolvingSymlinksInPath().path + "/"
                             guard url.resolvingSymlinksInPath().path.hasPrefix(folder) else {
-                                throw PopcornError("The bundled Nuvio provider path is invalid.")
+                                throw PoppedError("The bundled Nuvio provider path is invalid.")
                             }
                         }
                         let data = try await resource(url, hosts: hosts, testOrigin: testOrigin)
                         guard let js = String(data: data, encoding: .utf8) else {
-                            throw PopcornError("A Nuvio provider returned an unreadable script.")
+                            throw PoppedError("A Nuvio provider returned an unreadable script.")
                         }
                         let torrentio = provider.id == "torrentio" && NuvioTorrentio.matches(repositoryURL, script: url)
                         let input = WorkerInput(script: js, id: id, type: type, season: episode?.season,
@@ -122,7 +122,7 @@ struct NuvioRepository: Decodable {
         if url.isFileURL { return try Data(contentsOf: url) }
         let (data, response) = try await NuvioHTTP.load(URLRequest(url: url), hosts: hosts, testOrigin: testOrigin)
         guard (200..<300).contains(response.statusCode) else {
-            throw PopcornError("The Nuvio repository returned HTTP \(response.statusCode).")
+            throw PoppedError("The Nuvio repository returned HTTP \(response.statusCode).")
         }
         return data
     }
@@ -208,7 +208,7 @@ private final class NuvioHTTP: NSObject, URLSessionTaskDelegate, @unchecked Send
     static func load(_ request: URLRequest, hosts: Set<String>, testOrigin: URL?,
                      allowRedirects: Bool = true) async throws -> (Data, HTTPURLResponse) {
         guard let url = request.url, permits(url, hosts: hosts, testOrigin: testOrigin) else {
-            throw PopcornError("A Nuvio provider requested a host outside its configured HTTPS hosts.")
+            throw PoppedError("A Nuvio provider requested a host outside its configured HTTPS hosts.")
         }
         let config = URLSessionConfiguration.ephemeral
         config.httpShouldSetCookies = false
@@ -221,15 +221,15 @@ private final class NuvioHTTP: NSObject, URLSessionTaskDelegate, @unchecked Send
         defer { session.invalidateAndCancel() }
         let (bytes, response) = try await session.bytes(for: request)
         guard let response = response as? HTTPURLResponse else {
-            throw PopcornError("The Nuvio provider returned an invalid HTTP response.")
+            throw PoppedError("The Nuvio provider returned an invalid HTTP response.")
         }
         let limit = 2_097_152
         guard response.expectedContentLength <= limit else {
-            throw PopcornError("The Nuvio provider response is too large.")
+            throw PoppedError("The Nuvio provider response is too large.")
         }
         var data = Data()
         for try await byte in bytes {
-            guard data.count < limit else { throw PopcornError("The Nuvio provider response is too large.") }
+            guard data.count < limit else { throw PoppedError("The Nuvio provider response is too large.") }
             data.append(byte)
         }
         return (data, response)
@@ -275,11 +275,11 @@ enum NuvioWorker {
         if exited.wait(timeout: .now() + 6) == .timedOut {
             if worker.isRunning { kill(worker.processIdentifier, SIGKILL) }
             worker.waitUntilExit()
-            throw PopcornError("A Nuvio provider took too long.")
+            throw PoppedError("A Nuvio provider took too long.")
         }
         guard worker.terminationStatus == 0,
               let streams = try? JSONDecoder().decode([Stream].self, from: Data(contentsOf: result)) else {
-            throw PopcornError("A Nuvio provider couldn’t run. Check its network hosts and runtime requirements.")
+            throw PoppedError("A Nuvio provider couldn’t run. Check its network hosts and runtime requirements.")
         }
         return streams
     }

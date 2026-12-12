@@ -790,5 +790,5 @@ def ui_definition(bundle):
 
 
 RUN_SCRIPT = '''#!/bin/zsh -f
-exec "${0:A:h}/../popcorn" "$@"
+exec "${0:A:h}/../popped" "$@"
 '''

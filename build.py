@@ -14,7 +14,7 @@ from poster_ui import MOVIE_FEEDS, RUN_SCRIPT, UI_PACKAGE, keyboard_actions, ui_
 
 ROOT = Path(__file__).resolve().parent
 SOURCES = ROOT / "Sources"
-BUNDLE = "local.alfred.popcorn"
+BUNDLE = "local.alfred.popped"
 LUCIDE_ASSETS = ("search.svg", "film.svg", "tv.svg", "history.svg", "save.svg", "user.svg", "clock.svg",
                  "film-selected.svg", "tv-selected.svg", "history-selected.svg", "film-season.svg",
                  *(f"{icon}.svg" for _, _, icon in MOVIE_FEEDS))
@@ -55,7 +55,7 @@ def workflow():
         }, 255, 62),
     ]
     return {
-        "name": "Popped", "bundleid": BUNDLE, "version": "2.2.100", "category": "Entertainment",
+        "name": "Popped", "bundleid": BUNDLE, "version": "1.0.0", "category": "Entertainment",
         "description": "Browse movie and series posters, choose episodes, and play streams inside a native Alfred UI.",
         "createdby": "Emilio Ayala", "disabled": False, "readme": readme,
         "userconfigurationconfig": [
@@ -87,7 +87,7 @@ def workflow():
             {
                 "variable": "search_icon", "label": "Search field icon", "type": "popupbutton",
                 "config": {"default": "magnifying_glass", "pairs": [
-                    ["Magnifying Glass", "magnifying_glass"], ["Popcorn Kernel", "kernel"],
+                    ["Magnifying Glass", "magnifying_glass"], ["Kernel", "kernel"],
                 ]},
             },
             {
@@ -112,15 +112,16 @@ def compile_program(output, arch, main=None):
 
 def build(output):
     output.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix=".popcorn-build-", dir=output.parent) as directory:
+    with tempfile.TemporaryDirectory(prefix=".popped-build-", dir=output.parent) as directory:
         temp = Path(directory)
         architectures = ("arm64", "x86_64")
         slices = [temp / arch for arch in architectures]
         for arch, binary in zip(architectures, slices):
             compile_program(binary, arch)
-        executable = temp / "popcorn"
+        executable = temp / "popped"
         subprocess.run(["/usr/bin/lipo", "-create", *slices, "-output", executable], check=True)
-        subprocess.run(["/usr/bin/codesign", "--force", "--sign", "-", executable], check=True)
+        subprocess.run(["/usr/bin/codesign", "--force", "--identifier", "local.alfred.popped",
+                        "--sign", "-", executable], check=True)
         icon = ROOT / "Assets" / "icon.png"
         placeholder = temp / "poster-placeholder.png"
         search_kernel = temp / "search-kernel.png"

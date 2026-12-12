@@ -93,7 +93,7 @@ enum SearchCaret {
     static var available: Bool { AXIsProcessTrusted() }
 
     // The toolkit exposes search text, but has no getter for the editor's selection.
-    // Limit accessibility use to Popcorn's focused search field inside Alfred.
+    // Limit accessibility use to Popped's focused search field inside Alfred.
     static func moveRight(in query: String) -> Bool {
         guard available, let field = focusedSearchField(query),
               let rangeValue = attribute(field, kAXSelectedTextRangeAttribute),

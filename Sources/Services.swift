@@ -26,7 +26,7 @@ struct Settings {
          tmdbImages: URL = URL(string: "https://image.tmdb.org/t/p/w500")!,
          downloadsDirectory: URL? = nil) {
         let home = FileManager.default.homeDirectoryForCurrentUser
-        let bundle = "local.alfred.popcorn"
+        let bundle = "local.alfred.popped"
         func path(_ key: String, fallback: String) -> URL {
             if let value = env[key], !value.isEmpty { return URL(fileURLWithPath: value) }
             return home.appendingPathComponent(fallback).appendingPathComponent(bundle)
@@ -49,7 +49,7 @@ struct Settings {
         defaultMediaType = MediaType(rawValue: env["default_media_type"] ?? "") ?? .movie
         dataDirectory = path("alfred_workflow_data", fallback: "Library/Application Support/Alfred/Workflow Data")
         cacheDirectory = path("alfred_workflow_cache", fallback: "Library/Caches/com.runningwithcrayons.Alfred/Workflow Data")
-            .appendingPathComponent("popcorn")
+            .appendingPathComponent("popped")
         self.catalogBase = catalogBase
         self.tmdbAPI = tmdbAPI
         self.tmdbImages = tmdbImages
@@ -180,7 +180,7 @@ struct Client {
 
     private func stremioStreams(_ media: Media, episode: Episode?) async throws -> [Stream] {
         guard let urls = addonURLs(settings.manifest, type: media.type, id: episode?.id ?? media.id) else {
-            throw PopcornError("Enter a Stremio add-on or Nuvio repository in Alfred’s Configure Workflow panel.")
+            throw PoppedError("Enter a Stremio add-on or Nuvio repository in Alfred’s Configure Workflow panel.")
         }
         if !store.hasValidManifest(settings.manifest) {
             let _: AddonManifest = try await fetch(urls.manifest, from: "Stremio add-on manifest")
@@ -217,11 +217,11 @@ struct Client {
         do {
             response = try await session.data(from: url)
         } catch {
-            throw PopcornError("\(source) could not be reached. Check the connection and try again.")
+            throw PoppedError("\(source) could not be reached. Check the connection and try again.")
         }
         guard let http = response.1 as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
             let status = (response.1 as? HTTPURLResponse).map { " (HTTP \($0.statusCode))" } ?? ""
-            throw PopcornError("\(source) returned an error\(status).")
+            throw PoppedError("\(source) returned an error\(status).")
         }
         return response.0
     }
@@ -230,7 +230,7 @@ struct Client {
         do {
             return try JSONDecoder().decode(T.self, from: data)
         } catch {
-            throw PopcornError("\(source) returned an unexpected response.")
+            throw PoppedError("\(source) returned an unexpected response.")
         }
     }
 }
@@ -288,7 +288,7 @@ struct Store {
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
             return History()
         } catch {
-            throw PopcornError("Popped could not read local watch history.")
+            throw PoppedError("Popped could not read local watch history.")
         }
     }
 
@@ -297,10 +297,10 @@ struct Store {
         try makePrivate(directory)
         let descriptor = Darwin.open(directory.appendingPathComponent("history.lock").path,
                                      O_WRONLY | O_CREAT, 0o600)
-        guard descriptor >= 0 else { throw PopcornError("Popped could not lock local watch history.") }
+        guard descriptor >= 0 else { throw PoppedError("Popped could not lock local watch history.") }
         defer { Darwin.close(descriptor) }
         guard flock(descriptor, LOCK_EX) == 0 else {
-            throw PopcornError("Popped could not lock local watch history.")
+            throw PoppedError("Popped could not lock local watch history.")
         }
         var value = try history()
         change(&value)
@@ -334,7 +334,7 @@ struct Store {
         do {
             return try cached(Page.self, "page-\(digest(query))", lifetime: 86_400)
         } catch {
-            throw PopcornError("This page has expired. Start a new Popped search.")
+            throw PoppedError("This page has expired. Start a new Popped search.")
         }
     }
 
@@ -349,7 +349,7 @@ struct Store {
         do {
             return try cached(StreamTicket.self, "streams-\(id.uuidString)", lifetime: 600)
         } catch {
-            throw PopcornError("These stream links expired. Reopen the stream list.")
+            throw PoppedError("These stream links expired. Reopen the stream list.")
         }
     }
 
@@ -415,17 +415,17 @@ struct SystemActions {
                 try process.run()
                 process.waitUntilExit()
             } catch {
-                throw PopcornError("macOS could not start the configured media player.")
+                throw PoppedError("macOS could not start the configured media player.")
             }
             guard process.terminationStatus == 0 else {
-                throw PopcornError("Could not open \(player). Check that the app is installed and the player name is correct.")
+                throw PoppedError("Could not open \(player). Check that the app is installed and the player name is correct.")
             }
         },
         copy: { url in
             let pasteboard = NSPasteboard.general
             pasteboard.clearContents()
             guard pasteboard.setString(url.absoluteString, forType: .string) else {
-                throw PopcornError("macOS could not copy the stream URL.")
+                throw PoppedError("macOS could not copy the stream URL.")
             }
         }
     )

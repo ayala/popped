@@ -83,23 +83,23 @@ if CommandLine.arguments.dropFirst().first == "test-nuvio-torrentio" {
 let env = ProcessInfo.processInfo.environment
 let actions = SystemActions(
     play: { url, player in
-        if player == "Missing Player" { throw PopcornError("Player unavailable.") }
+        if player == "Missing Player" { throw PoppedError("Player unavailable.") }
         try record(["play", player, url.absoluteString])
     },
     copy: { url in try record(["copy", url.absoluteString]) }
 )
 
 func record(_ values: [String]) throws {
-    let file = URL(fileURLWithPath: env["POPCORN_TEST_EVENT"]!)
+    let file = URL(fileURLWithPath: env["POPPED_TEST_EVENT"]!)
     try JSONEncoder().encode(values).write(to: file, options: .atomic)
 }
 
 try await runWorkflow(
     CommandLine.arguments,
     settings: Settings(
-        env, catalogBase: URL(string: env["POPCORN_TEST_CATALOG"]!)!,
-        tmdbAPI: URL(string: env["POPCORN_TEST_CATALOG"]! + "/tmdb")!,
-        tmdbImages: URL(string: env["POPCORN_TEST_CATALOG"]! + "/t/p/w500")!,
+        env, catalogBase: URL(string: env["POPPED_TEST_CATALOG"]!)!,
+        tmdbAPI: URL(string: env["POPPED_TEST_CATALOG"]! + "/tmdb")!,
+        tmdbImages: URL(string: env["POPPED_TEST_CATALOG"]! + "/t/p/w500")!,
         downloadsDirectory: URL(fileURLWithPath: env["alfred_workflow_data"]!).appendingPathComponent("Downloads")
     ),
     system: actions
@@ -428,7 +428,7 @@ class Alfred:
         } | config
 
     def script(self, key, text):
-        result = subprocess.run([self.directory / "popcorn", key, text],
+        result = subprocess.run([self.directory / "popped", key, text],
                                 cwd=self.directory, env=self.env, capture_output=True, text=True,
                                 check=True, timeout=23)
         assert not result.stderr, result.stderr
@@ -451,12 +451,12 @@ class Alfred:
     def select(self, item, modifier=None):
         source = item if modifier is None else item["mods"][modifier]
         result = self.script("action", source["arg"])["alfredworkflow"]
-        return result["variables"]["popcorn_route"], result["arg"]
+        return result["variables"]["popped_route"], result["arg"]
 
     def navigate(self, item, modifier=None):
         route, arg = self.select(item, modifier)
         assert route == "browse"
-        keyword = "popcornlist"
+        keyword = "poppedlist"
         assert arg == keyword or arg.startswith(keyword + " "), arg
         return arg[len(keyword):].lstrip()
 
@@ -476,7 +476,7 @@ def pick(items, title):
 def unpack(package_path, directory):
     with ZipFile(package_path) as package:
         assert package.testzip() is None
-        assert set(package.namelist()) == {"info.plist", "icon.png", "popcorn", f"{UI_PACKAGE}/ui.json",
+        assert set(package.namelist()) == {"info.plist", "icon.png", "popped", f"{UI_PACKAGE}/ui.json",
                                          f"{UI_PACKAGE}/run",
                                          f"{UI_PACKAGE}/poster-placeholder.png", f"{UI_PACKAGE}/keyboard.json",
                                          f"{UI_PACKAGE}/search-kernel.png",
@@ -487,13 +487,13 @@ def unpack(package_path, directory):
                                          f"{UI_PACKAGE}/NuvioDemo/manifest.json",
                                          f"{UI_PACKAGE}/NuvioDemo/providers/sample.js",
                                          *(f"{UI_PACKAGE}/{asset}" for asset in (*LUCIDE_ASSETS, *FORMAT_ASSETS))}
-        assert (package.getinfo("popcorn").external_attr >> 16) & stat.S_IXUSR
+        assert (package.getinfo("popped").external_attr >> 16) & stat.S_IXUSR
         assert (package.getinfo(f"{UI_PACKAGE}/run").external_attr >> 16) & stat.S_IXUSR
     directory.mkdir()
     subprocess.run(["/usr/bin/ditto", "-x", "-k", package_path, directory], check=True)
     subprocess.run(["/usr/bin/plutil", "-lint", directory / "info.plist"], check=True)
-    subprocess.run(["/usr/bin/codesign", "--verify", "--strict", directory / "popcorn"], check=True)
-    arch = subprocess.check_output(["/usr/bin/lipo", "-archs", directory / "popcorn"], text=True)
+    subprocess.run(["/usr/bin/codesign", "--verify", "--strict", directory / "popped"], check=True)
+    arch = subprocess.check_output(["/usr/bin/lipo", "-archs", directory / "popped"], text=True)
     assert set(arch.split()) == {"arm64", "x86_64"}
     assert (directory / "icon.png").read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
     return plistlib.loads((directory / "info.plist").read_bytes())
@@ -677,7 +677,7 @@ def check_movie_feeds(app, requests):
 
 
 def check_native_fixture(app, event, requests):
-    base = app.env["POPCORN_TEST_CATALOG"]
+    base = app.env["POPPED_TEST_CATALOG"]
     assert app.ui("init", "")["variables"]["category"] == "movie"
     app.env["default_media_type"] = "series"
     assert app.ui("init", "")["variables"]["category"] == "series"
@@ -892,7 +892,7 @@ def check_native_fixture(app, event, requests):
     assert requests["/background/medium/tt0045620/img"] == 0
     original_env = app.env
     key_cache = Path(app.env["alfred_workflow_cache"]) / "api-key"
-    cache_path = key_cache / "popcorn"
+    cache_path = key_cache / "popped"
     cache_path.mkdir(parents=True)
     legacy_pause = "tmdb-unavailable-" + hashlib.sha256(TMDB_API_KEY.encode()).hexdigest()
     (cache_path / legacy_pause).write_text("true")
@@ -1315,7 +1315,7 @@ def check_fixture(app, event, requests):
     next_episode = pick(app.filter(app.navigate(pick(seasons, "Season 2"))), "S02E01 · The Dundies")
     empty = app.filter(app.navigate(next_episode))
     assert "returned no sources" in pick(empty, "No direct streams available")["subtitle"]
-    for ticket in (Path(app.env["alfred_workflow_cache"]) / "popcorn").glob("streams-*"):
+    for ticket in (Path(app.env["alfred_workflow_cache"]) / "popped").glob("streams-*"):
         os.utime(ticket, (1, 1))
     assert "expired" in app.notice(stream)
 
@@ -1328,7 +1328,7 @@ def check_fixture(app, event, requests):
     assert all("Pilot" not in row["title"] for row in app.filter(recent_query))
     assert pick(app.filter(seasons_query), "Season 1")["subtitle"] == "0 of 2 watched"
 
-    app.env["addon_manifest"] = f"{app.env['POPCORN_TEST_CATALOG']}/missing/manifest.json?ticket={MARKER}"
+    app.env["addon_manifest"] = f"{app.env['POPPED_TEST_CATALOG']}/missing/manifest.json?ticket={MARKER}"
     failure = pick(app.filter(movie_query), "Streams unavailable")
     assert "HTTP 404" in failure["subtitle"]
     print("PASS fixture manifest, URL encoding, stream filtering and expiry, player/copy handoffs, watch state, and failure handling")
@@ -1349,7 +1349,7 @@ def check_nuvio_support(app, event, requests):
     assert app.ui("play", session, clip["play"]) == {"finish": {}}
     assert json.loads(event.read_text()) == ["play", "IINA", sample]
 
-    base = app.env["POPCORN_TEST_CATALOG"]
+    base = app.env["POPPED_TEST_CATALOG"]
     app.env["nuvio_repository"] = f"{base}/nuvio/manifest.json"
     app.env["nuvio_provider_ids"] = "fixture"
     movie_sources = sources("title", movie)
@@ -1373,7 +1373,7 @@ def check_nuvio_support(app, event, requests):
 
 
 def main(offline, package_path):
-    with tempfile.TemporaryDirectory(prefix="popcorn-verification-") as directory:
+    with tempfile.TemporaryDirectory(prefix="popped-verification-") as directory:
         temp = Path(directory)
         packaged = temp / "archive"
         info = unpack(package_path, packaged)
@@ -1392,7 +1392,7 @@ def main(offline, package_path):
         assert sound["config"] == {"default": "off", "pairs": [["Off", "off"], ["On", "on"]]}
         objects = {obj["uid"]: obj for obj in info["objects"]}
         assert set(objects) == {uid("popped-keyword"), uid("browser")}
-        assert info["bundleid"] == "local.alfred.popcorn"
+        assert info["bundleid"] == "local.alfred.popped"
         assert info["name"] == "Popped"
         assert info["createdby"] == "Emilio Ayala"
         assert objects[uid("popped-keyword")]["config"]["keyword"] == "popped"
@@ -1556,24 +1556,24 @@ def main(offline, package_path):
         shutil.copytree(packaged, harness)
         main_file = harness / "main.swift"
         main_file.write_text(TEST_MAIN)
-        compile_program(harness / "popcorn", platform.machine(), main=main_file)
-        subprocess.run([harness / "popcorn", "test-nuvio-torrentio"], check=True)
+        compile_program(harness / "popped", platform.machine(), main=main_file)
+        subprocess.run([harness / "popped", "test-nuvio-torrentio"], check=True)
         print("PASS Torrentio credential routing for movies and episodes")
         event = temp / "player-action.json"
         with fixture_server() as (base, requests):
             fixture = Alfred(harness, temp / "local",
                              addon_manifest=f"{base}{ADDON}/manifest.json?ticket={MARKER}",
-                             POPCORN_TEST_CATALOG=base, POPCORN_TEST_EVENT=str(event))
+                             POPPED_TEST_CATALOG=base, POPPED_TEST_EVENT=str(event))
             check_fixture(fixture, event, requests)
             browser = Alfred(harness, temp / "browser",
                              addon_manifest=f"{base}{ADDON}/manifest.json?ticket={MARKER}",
-                             POPCORN_TEST_CATALOG=base, POPCORN_TEST_EVENT=str(event))
+                             POPPED_TEST_CATALOG=base, POPPED_TEST_EVENT=str(event))
             check_native_fixture(browser, event, requests)
-            feeds = Alfred(harness, temp / "feeds", POPCORN_TEST_CATALOG=base)
+            feeds = Alfred(harness, temp / "feeds", POPPED_TEST_CATALOG=base)
             check_movie_feeds(feeds, requests)
             nuvio = Alfred(harness, temp / "nuvio", nuvio_repository="sample",
                            addon_manifest=f"{base}{ADDON}/manifest.json?ticket={MARKER}",
-                           POPCORN_TEST_CATALOG=base, POPCORN_TEST_EVENT=str(event))
+                           POPPED_TEST_CATALOG=base, POPPED_TEST_EVENT=str(event))
             check_nuvio_support(nuvio, event, requests)
 
 

@@ -157,7 +157,7 @@ struct PosterArtwork {
 
     func browseFeed(_ feed: BrowseFeed, type: MediaType, page requested: Int, pageSize: Int) async throws -> FeedSlice {
         guard feed != .trending, feed.supports(type), !settings.tmdbToken.isEmpty else {
-            throw PopcornError("Set a TMDB key in Alfred to browse this list.")
+            throw PoppedError("Set a TMDB key in Alfred to browse this list.")
         }
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = 4
@@ -200,7 +200,7 @@ struct PosterArtwork {
         if let cached = try? store.cached(FeedPage.self, key, lifetime: 900) { return cached }
         guard let data = await tmdbData(path, query: query, session: session),
               let result = try? JSONDecoder().decode(FeedPage.self, from: data) else {
-            throw PopcornError("TMDB couldn’t load this list. Try again in a moment.")
+            throw PoppedError("TMDB couldn’t load this list. Try again in a moment.")
         }
         try? store.cache(data, key)
         return result

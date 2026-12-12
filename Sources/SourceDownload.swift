@@ -12,7 +12,7 @@ struct SourceDownload {
               shouldCancel: @escaping @Sendable () -> Bool,
               progress: @escaping @Sendable (Int64, Int64) -> Void) async throws -> String {
         guard !shouldCancel() else { throw URLError(.cancelled) }
-        let invalidFile = PopcornError("This source doesn’t provide a direct video file.")
+        let invalidFile = PoppedError("This source doesn’t provide a direct video file.")
         guard !Self.playlistExtensions.contains(source.pathExtension.lowercased()) else { throw invalidFile }
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = 45
@@ -30,11 +30,11 @@ struct SourceDownload {
     }
 
     private func finish(_ temporary: URL, reply: URLResponse?, filename: String) throws -> String {
-        let invalidFile = PopcornError("This source doesn’t provide a direct video file.")
+        let invalidFile = PoppedError("This source doesn’t provide a direct video file.")
         let files = FileManager.default
         guard let reply = reply as? HTTPURLResponse, reply.statusCode == 200,
               let finalURL = reply.url, webURL(finalURL.absoluteString) != nil else {
-            throw PopcornError("This link couldn’t be downloaded. Try refreshing the list.")
+            throw PoppedError("This link couldn’t be downloaded. Try refreshing the list.")
         }
 
         let mime = reply.mimeType?.lowercased() ?? ""
@@ -65,9 +65,9 @@ struct SourceDownload {
                 }
             }
         } catch {
-            throw PopcornError("Popped couldn’t save the file to Downloads.")
+            throw PoppedError("Popped couldn’t save the file to Downloads.")
         }
-        throw PopcornError("Popped couldn’t find an unused filename in Downloads.")
+        throw PoppedError("Popped couldn’t find an unused filename in Downloads.")
     }
 
     private func videoSample(_ file: URL) throws -> Data? {
@@ -158,7 +158,7 @@ private final class DownloadObserver: NSObject, URLSessionDownloadDelegate, @unc
         if let error {
             complete(.failure(error))
         } else {
-            complete(result ?? .failure(PopcornError("Popped couldn’t save the file to Downloads.")))
+            complete(result ?? .failure(PoppedError("Popped couldn’t save the file to Downloads.")))
         }
     }
 }

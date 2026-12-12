@@ -11,9 +11,9 @@ Popped is a **keyboard-first movie and TV browser for Alfred 6**. Browse posters
 3. The default player is IINA and the alternate is VLC. Configure either with its app name or an absolute path to its `.app`.
 4. To unlock more browse lists, including Now Playing, Popular, and Top Rated, enter a key or read access token in the optional **TMDB API Key** field. TMDB can also supply movie ratings, trailers, and artwork. Alfred saves configured values in its workflow preferences, so keep those settings private. [TMDB API settings](https://www.themoviedb.org/settings/api)
 5. **Start In** in Alfred’s workflow configuration selects Movies or Series at launch. Movies is the default. A `movie:` or `series:` search prefix overrides it for that launch.
-6. To use the workflow’s popcorn kernel in the search field, set **Search field icon** to **Popcorn Kernel**.
+6. To use the kernel icon in the search field, set **Search field icon** to **Kernel**.
 
-If you already have Popped, choose **Update** when Alfred prompts you. Your settings and watch history carry over.
+Popped 1.0 has a new workflow identifier. If you’re switching from an earlier build, copy your configuration to the new workflow and disable the earlier one so Alfred only shows one Popped result. Watch history stays with the earlier workflow’s data folder.
 
 ### Optional native Nuvio plugins
 

@@ -24,13 +24,13 @@ struct Workflow {
                 let page = try store.page(named: pageQuery)
                 do {
                     return FilterOutput(items: try await render(page, query: pageQuery, term: term))
-                } catch let error as PopcornError {
+                } catch let error as PoppedError {
                     return FilterOutput(items: [FilterItem("Popped", error.message), back(for: page)])
                 }
             }
             if query.isEmpty { return FilterOutput(items: home()) }
             return FilterOutput(items: try await search(query))
-        } catch let error as PopcornError {
+        } catch let error as PoppedError {
             return FilterOutput(items: [FilterItem("Popped", error.message), backToHome])
         } catch {
             return FilterOutput(items: [FilterItem("Popped", "Could not read or write Popped’s local data."), backToHome])
@@ -41,7 +41,7 @@ struct Workflow {
         do {
             let selection = try JSONDecoder().decode(Selection.self, from: Data(argument.utf8))
             return try await perform(selection)
-        } catch let error as PopcornError {
+        } catch let error as PoppedError {
             return ActionOutput(message: error.message)
         } catch {
             return ActionOutput(message: "Popped could not complete the action.")
@@ -49,7 +49,7 @@ struct Workflow {
     }
 
     private func openQuery(_ query: String) -> ActionOutput {
-        ActionOutput(query: query.isEmpty ? "popcornlist" : "popcornlist \(query)")
+        ActionOutput(query: query.isEmpty ? "poppedlist" : "poppedlist \(query)")
     }
 
     private func home() -> [FilterItem] {
@@ -138,7 +138,7 @@ struct Workflow {
 
     func episodes(for media: Media) async throws -> [Episode] {
         guard media.hasTitleID else {
-            throw PopcornError("Cinemeta did not provide a usable series ID.")
+            throw PoppedError("Cinemeta did not provide a usable series ID.")
         }
         return (try await client.series(media)).videos?.filter(\.isRegular) ?? []
     }
@@ -204,7 +204,7 @@ struct Workflow {
                     }
                 }
             }
-        } catch let error as PopcornError {
+        } catch let error as PoppedError {
             rows = [FilterItem("Streams unavailable", error.message)]
         } catch {
             rows = [FilterItem("Streams unavailable", "Popped could not prepare stream links.")]
@@ -246,7 +246,7 @@ struct Workflow {
             let ticket = try store.ticket(key)
             let player = alternate ? settings.alternatePlayer : settings.player
             guard !player.isEmpty, ticket.urls.indices.contains(index) else {
-                throw PopcornError("Reopen the stream list and select a player.")
+                throw PoppedError("Reopen the stream list and select a player.")
             }
             let url = ticket.urls[index]
             try system.play(url, player)
@@ -259,7 +259,7 @@ struct Workflow {
             return .done
         case .copy(let key, let index):
             let ticket = try store.ticket(key)
-            guard ticket.urls.indices.contains(index) else { throw PopcornError("Reopen the stream list.") }
+            guard ticket.urls.indices.contains(index) else { throw PoppedError("Reopen the stream list.") }
             try system.copy(ticket.urls[index])
             return ActionOutput(message: "Stream URL copied.")
         case .mark(let episode, let watched, let query):
@@ -299,7 +299,7 @@ func runWorkflow(_ args: [String], settings: Settings, system: SystemActions) as
         let response = await PosterBrowser(workflow: workflow).run(Array(args.dropFirst(2)))
         result = try JSONSerialization.data(withJSONObject: response)
     default:
-        FileHandle.standardError.write(Data("Usage: popcorn filter [query] | popcorn action [result]\n".utf8))
+        FileHandle.standardError.write(Data("Usage: popped filter [query] | popped action [result]\n".utf8))
         exit(2)
     }
     FileHandle.standardOutput.write(result + Data([10]))

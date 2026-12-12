@@ -397,7 +397,7 @@ struct PosterBrowser {
             let change = try await load(request, sessionKey: sessionKey, token: token)
             await sound
             return pending(key, token) ? change : [:]
-        } catch let error as PopcornError {
+        } catch let error as PoppedError {
             return pending(key, token) ? failure(error.message, request: request) : [:]
         } catch {
             return pending(key, token) ? failure("Popped couldn’t load this view. Try again.", request: request) : [:]
@@ -1753,7 +1753,7 @@ struct PosterBrowser {
             let visible = (try? await workflow.episodes(for: card.media))?
                 .filter { $0.season == season }.sorted { $0.number < $1.number }
             if wholeSeason && visible?.isEmpty != false {
-                throw PopcornError("Popped couldn’t load episodes for this season.")
+                throw PoppedError("Popped couldn’t load episodes for this season.")
             }
             var watched = wholeSeason
             try store.changeHistory {
@@ -1823,7 +1823,7 @@ struct PosterBrowser {
         }
         do {
             let ticket = try store.ticket(ticketKey)
-            guard ticket.urls.indices.contains(index) else { throw PopcornError("Reopen the stream list.") }
+            guard ticket.urls.indices.contains(index) else { throw PoppedError("Reopen the stream list.") }
             let sourceKey = downloadSourceKey(media: ticket.media, episode: ticket.episode, url: ticket.urls[index])
             let existing = trackedDownloads().filter { _, state in
                 state.result == nil && (state.sourceKey == sourceKey || state.sourceUID == fields[1])
@@ -1879,7 +1879,7 @@ struct PosterBrowser {
         let message: String
         do {
             let ticket = try store.ticket(key)
-            guard ticket.urls.indices.contains(index) else { throw PopcornError("Reopen the stream list.") }
+            guard ticket.urls.indices.contains(index) else { throw PoppedError("Reopen the stream list.") }
             let saved = try await SourceDownload(directory: store.settings.downloadsDirectory)
                 .save(ticket.urls[index], filename: fields[1], shouldCancel: {
                     FileManager.default.fileExists(atPath: cancelMarker.path)
@@ -1892,7 +1892,7 @@ struct PosterBrowser {
             message = "Saved \(saved) to Downloads."
         } catch let error as URLError where error.code == .cancelled {
             message = "Download canceled."
-        } catch let error as PopcornError {
+        } catch let error as PoppedError {
             message = error.message
         } catch {
             message = "Couldn’t download this source. Try refreshing the list."

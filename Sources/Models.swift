@@ -288,17 +288,17 @@ struct ActionOutput: Encodable {
     let alfredworkflow: Workflow
 
     init(query: String) {
-        alfredworkflow = Workflow(arg: query, variables: ["popcorn_route": "browse"])
+        alfredworkflow = Workflow(arg: query, variables: ["popped_route": "browse"])
     }
 
     init(message: String) {
-        alfredworkflow = Workflow(arg: message, variables: ["popcorn_route": "notice"])
+        alfredworkflow = Workflow(arg: message, variables: ["popped_route": "notice"])
     }
 
     static let done = ActionOutput(message: "")
 }
 
-struct PopcornError: Error {
+struct PoppedError: Error {
     let message: String
     init(_ message: String) { self.message = message }
 }
