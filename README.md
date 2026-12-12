@@ -7,9 +7,9 @@ Popped is a **keyboard-first movie and TV browser for Alfred 6**. Browse posters
 ## Install and configure
 
 1. Download [**Popped.alfredworkflow**](https://github.com/ayala/popped/releases/latest/download/Popped.alfredworkflow) and open it to install Popped in Alfred. It requires Alfred 6 with Powerpack on macOS 13 or later and runs on Apple silicon and Intel Macs.
-2. Type **popped** in Alfred and press **Return** to start browsing. To set up playback, open **Alfred → Workflows → Popped → Configure Workflow** and enter the manifest URL for your configured add-on in **Stremio Add-on Manifest**. The same link works if you got it from Nuvio’s Add-ons section. Use an add-on that provides direct HTTP(S) links to titles you have access to.
-3. The default player is IINA and the alternate is VLC. Configure either with its app name or an absolute path to its `.app`.
-4. To unlock more browse lists, including Now Playing, Popular, and Top Rated, enter a key or read access token in the optional **TMDB API Key** field. TMDB can also supply movie ratings, trailers, and artwork. Alfred saves configured values in its workflow preferences, so keep those settings private. [TMDB API settings](https://www.themoviedb.org/settings/api)
+2. In **Alfred → Workflows → Popped → Configure Workflow**, enter your key or read access token in the required **TMDB API Key** field. TMDB supplies textless portraits for Details and browse lists like Now Playing, Popular, and Top Rated. [TMDB API settings](https://www.themoviedb.org/settings/api)
+3. For playback, enter your configured add-on URL in **Stremio Add-on Manifest**. The same link works if you got it from Nuvio’s Add-ons section. Use an add-on that provides direct HTTP(S) links to titles you have access to. Alfred saves configured values in its workflow preferences, so keep those settings private.
+4. Type **popped** in Alfred and press **Return**. The default player is IINA and the alternate is VLC. Configure either with its app name or an absolute path to its `.app`.
 5. **Start In** in Alfred’s workflow configuration selects Movies or Series at launch. Movies is the default. A `movie:` or `series:` search prefix overrides it for that launch.
 6. To use the kernel icon in the search field, set **Search field icon** to **Kernel**.
 

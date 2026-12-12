@@ -155,13 +155,13 @@ def fixture_server():
                     body = f"""
                         module.exports.getStreams = async (id, type, season, episode) => {{
                             if (typeof process !== 'undefined' || typeof require !== 'undefined') return [];
-                            const response = await fetch('{base}/nuvio/video.json');
+                            const response = await fetch('{base}/nuvio/video.json?id=' + id);
                             const video = await response.json();
                             return [{{title: type === 'tv' ? 'Episode ' + season + ':' + episode : 'Movie ' + id,
                                       url: video.url}}];
                         }};
                     """
-                elif self.path == "/nuvio/video.json":
+                elif self.path.startswith("/nuvio/video.json?id="):
                     body = json.dumps({"url": sample})
                 else:
                     self.send_error(404)
@@ -373,7 +373,7 @@ def fixture_server():
                     EPISODES[2],
                     EPISODES[3] | {"tvdb_id": 4455533},
                 ]
-                response = {"meta": {"name": SERIES["name"], "genres": ["Comedy"], "videos": videos}}
+                response = {"meta": {"name": SERIES["name"], "genres": ["Comedy"], "videos": videos, "moviedb_id": 2316}}
             elif self.path.startswith("/catalog/"):
                 _, _, kind, endpoint = self.path.split("/", maxsplit=3)
                 if endpoint == "top.json" or endpoint.startswith("all/search="):
@@ -1355,13 +1355,18 @@ def check_nuvio_support(app, event, requests):
     movie_sources = sources("title", movie)
     assert any("Nuvio · Fixture · Movie" in row["streamFilename.text"] for row in movie_sources)
     assert any("Stremio" in row["streamFilename.text"] for row in movie_sources)
+    catalog_movie = card_arg({"media": {"id": DETAIL_ONLY_ID, "name": "Catalog ID fixture", "type": "movie",
+                                       "imdbRating": "6.8"}})
+    assert any("Nuvio · Fixture · Movie 1234" in row["streamFilename.text"]
+               for row in sources("title", catalog_movie))
     preview = ui_request(app, session, "title", series)
     episode = preview["variables"]["requestedEpisode"]
     episode_sources = sources("open-streams", series, episode)
     clip = next(row for row in episode_sources if "Nuvio · Fixture · Episode 1:1" in row["streamFilename.text"])
     assert app.ui("play", session, clip["play"]) == {"finish": {}}
     assert json.loads(event.read_text()) == ["play", "IINA", sample]
-    assert requests["/nuvio/video.json"] == 2
+    assert requests["/nuvio/video.json?id=1234"] == 1
+    assert requests["/nuvio/video.json?id=2316"] == 1
     assert requests["/nuvio/unexpected.js"] == 0
 
     app.env["nuvio_repository"] = f"{base}/nuvio/missing.json"
@@ -1414,6 +1419,7 @@ def main(offline, package_path):
         assert ui["search"]["placeholder"] == "" and ui["search"]["accessibility"]["label"] == "Search titles"
         assert ui["searchIcon"]["image"] == {"type": "file", "src": "search.svg", "size": {"width": 21}}
         assert ui["posterSpinner"]["constraints"]["size"] == {"width": 22, "height": 22}
+        assert ui["posterSpinner"]["hidden"] and "couldn’t start" in ui["posterStatus"]["text"]
         assert ui["posterCaptionDetail"]["opacity"] < 1
         svg = (packaged / UI_PACKAGE / "search.svg").read_text()
         assert ui["search"].get("background") is None and ui["searchbar"].get("background") is None

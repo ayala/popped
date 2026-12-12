@@ -114,10 +114,11 @@ struct Client {
         catch { return .failure(error) }
     }
 
-    func movieMetadata(_ media: Media) async -> CinemetaMovieMetadata {
+    func movieMetadata(_ media: Media, needsTMDBID: Bool = false) async -> CinemetaMovieMetadata {
         let available = CinemetaMovieMetadata(tmdbID: media.tmdbID, imdbRating: media.imdbRating)
         guard media.type == .movie, media.hasTitleID,
-              media.imdbRating == nil || (media.tmdbID == nil && !settings.tmdbToken.isEmpty) else { return available }
+              media.imdbRating == nil || (media.tmdbID == nil && (needsTMDBID || !settings.tmdbToken.isEmpty))
+        else { return available }
         struct Response: Decodable { let meta: CinemetaMovieMetadata }
         let result: Response? = try? await catalog("meta/movie/\(media.id).json", lifetime: 3600, timeout: 2.5)
         return CinemetaMovieMetadata(tmdbID: available.tmdbID ?? result?.meta.tmdbID,
@@ -166,7 +167,9 @@ struct Client {
         } else if settings.nuvioRepository == "sample" {
             tmdbID = nil
         } else if media.type == .movie {
-            tmdbID = await movieMetadata(media).tmdbID
+            tmdbID = await movieMetadata(media, needsTMDBID: true).tmdbID
+        } else if let catalogID = (try? await series(media))?.tmdbID {
+            tmdbID = catalogID
         } else {
             tmdbID = await PosterArtwork(store: store).nuvioSeriesID(media)
         }

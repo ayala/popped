@@ -509,6 +509,8 @@ struct PosterBrowser {
             .map { BrowserZoom.index(String($0)) } ?? BrowserZoom.defaultIndex
         let layout = BrowserZoom.layout(at: index)
         var fields = interfaceSize(index, layout)
+        fields["posterStatus"] = ["hidden": true]
+        fields["posterSpinner"] = ["hidden": false]
         fields["search"] = ["text": query, "font": ["size": layout.titleSize + 5]]
         let kernel = store.settings.searchIcon == "search-kernel.png"
         fields["searchIcon"] = [

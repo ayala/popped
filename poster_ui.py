@@ -299,7 +299,8 @@ def keyboard_actions():
 def poster_grid():
     grid = view("grid", [], id="posters", cols=6, rows=2)
     pointer = view("stack", [], id="posterPointer", hidden=True)
-    status = label("posterStatus", size=14, secondary=True, textalign="centre", hidden=True,
+    status = label("posterStatus", "Popped couldn’t start. Check for a macOS alert, then reopen Popped.",
+                   size=14, secondary=True, textalign="centre",
                    constraints={"position": "centre"})
     spinner_view = {"type": "webkitview", "id": "posterSpinnerContent",
                "constraints": {"size": {"width": 22, "height": 22}},
@@ -311,7 +312,7 @@ def poster_grid():
                     @keyframes spin { to { transform: rotate(360deg); } }
                     @media (prefers-reduced-motion: reduce) { span { animation: none; } }
                     </style><span role="status" aria-label="Loading titles"></span>"""}
-    spinner = view("stack", [spinner_view], id="posterSpinner", cornerradius=11, cliptobounds=True,
+    spinner = view("stack", [spinner_view], id="posterSpinner", cornerradius=11, cliptobounds=True, hidden=True,
                    constraints={"position": "centre", "size": {"width": 22, "height": 22}})
     return view("stack", [grid, pointer, status, spinner], id="posterArea",
                 shortcuts=[shortcut("↩", title_request()), *tab_keys(focus("search"))])

@@ -261,7 +261,7 @@ struct PosterArtwork {
     }
 
     private func titleHeroKey(_ media: Media) -> String {
-        let source = settings.tmdbToken.isEmpty ? "catalog" : "tmdb"
+        let source = settings.tmdbToken.isEmpty ? "catalog-logo-only" : "tmdb"
         let variant = media.type == .series ? "series-portrait-v5" : "textless-portrait-v6"
         let identity = [variant, settings.tmdbAPI.absoluteString, settings.catalogBase.absoluteString, source, media.id]
         return "movie-hero-\(digest(identity.joined(separator: "|")))"

@@ -140,6 +140,19 @@ struct SeriesDetails: Decodable {
         let videos: [Episode]?
         let genres: [String]?
         let cast: [String]?
+        let tmdbID: Int?
+
+        private enum CodingKeys: String, CodingKey {
+            case videos, genres, cast
+        }
+
+        init(from decoder: Decoder) throws {
+            let values = try decoder.container(keyedBy: CodingKeys.self)
+            videos = try values.decodeIfPresent([Episode].self, forKey: .videos)
+            genres = try values.decodeIfPresent([String].self, forKey: .genres)
+            cast = try values.decodeIfPresent([String].self, forKey: .cast)
+            tmdbID = try CinemetaMovieMetadata(from: decoder).tmdbID
+        }
     }
     let meta: Metadata
 }

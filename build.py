@@ -32,13 +32,13 @@ def uid(key):
     return str(uuid5(NAMESPACE_DNS, f"{BUNDLE}/{key}")).upper()
 
 
-def field(name, label, description, default, placeholder):
+def field(name, label, description, default, placeholder, *, required=False):
     return {
         "variable": name,
         "label": label,
         "type": "textfield",
         "description": description,
-        "config": {"default": default, "placeholder": placeholder, "required": False, "trim": True},
+        "config": {"default": default, "placeholder": placeholder, "required": required, "trim": True},
     }
 
 
@@ -55,7 +55,7 @@ def workflow():
         }, 255, 62),
     ]
     return {
-        "name": "Popped", "bundleid": BUNDLE, "version": "1.0.0", "category": "Entertainment",
+        "name": "Popped", "bundleid": BUNDLE, "version": "1.0.1", "category": "Entertainment",
         "description": "Browse movie and series posters, choose episodes, and play streams inside a native Alfred UI.",
         "createdby": "Emilio Ayala", "disabled": False, "readme": readme,
         "userconfigurationconfig": [
@@ -82,8 +82,8 @@ def workflow():
             field("alternate_player", "Alternate Media Player", "⌘↩ opens here. Blank disables.",
                   "VLC", "VLC"),
             field("tmdb_read_token", "TMDB API Key",
-                  "Optional for artwork.",
-                  "", "Paste your TMDB key or token"),
+                  "Required for Details artwork and additional browse lists.",
+                  "", "Paste your TMDB key or token", required=True),
             {
                 "variable": "search_icon", "label": "Search field icon", "type": "popupbutton",
                 "config": {"default": "magnifying_glass", "pairs": [
