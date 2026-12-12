@@ -59,9 +59,11 @@ The Movies list picker offers Trending Movies, Now Playing, Popular, Top Rated, 
 
 #### Window
 
-<kbd>⌘ +</kbd> Zoom in<br>
+Popped starts at the largest zoom step that fits your screen and remembers your last size.
+
+<kbd>⌘ +</kbd> or <kbd>⌘ =</kbd> Zoom in<br>
 <kbd>⌘ −</kbd> Zoom out<br>
-<kbd>⌘ 0</kbd> Restore the default window size
+<kbd>⌘ 0</kbd> Restore the largest zoom step
 
 ## Artwork and playback
 

@@ -524,18 +524,24 @@ def check_public(app):
     assert second["variables"]["page"] == "1" and ui_ids(second)["range"]["text"].startswith("13–24")
     assert second["replace"]["ids"]["posters"]["components"][0]["components"][1]["focus"] == "{var:focusPosters}"
     assert_arrow_graph(second)
+    check_zoom(app, session)
+
+
+def check_zoom(app, session):
     # Page changes and zoom both preserve access to the same catalog.
     frames = {}
     for previous, step, next_zoom in [
-        ("1", "-1", "0"), ("0", "1", "1"), ("1", "1", "2"),
-        ("2", "1", "3"), ("3", "reset", "1"),
+        ("3", "-1", "2"), ("2", "-1", "1"), ("1", "-1", "0"),
+        ("0", "1", "1"), ("1", "1", "2"),
+        ("2", "1", "3"), ("3", "-1", "2"), ("2", "reset", "3"),
     ]:
-        result = ui_request(app, session, "zoom-catalog", "", "movie", "1", step, previous, "0")
+        result = ui_request(app, session, "zoom-catalog", "", "movie", "1", step, previous, "11")
         dims = result["replace"]["ids"]["posters"]
         assert result["variables"]["zoom"] == next_zoom
         assert (dims["cols"], dims["rows"]) == (6, 2)
         assert len(dims["components"]) == 12
-        assert next(tile for tile in dims["components"] if tile["components"][1]["focus"] == "{var:focusPosters}")
+        assert result["variables"]["gridIndex"] == "11" and result["variables"]["page"] == "1"
+        assert dims["components"][11]["components"][1]["focus"] == "{var:focusPosters}"
         assert_arrow_graph(result)
         frame = result["window"]["resize"]
         size = (frame["width"], frame["height"])
@@ -639,6 +645,7 @@ def check_movie_feeds(app, requests):
     second = ui_request(app, session, "catalog", "", "movie", "0", "next", "1")
     assert [card["media"]["name"] for card in poster_rows(second)] == [f"Now Playing {index}" for index in range(12, 24)]
     assert ui_ids(second)["next"]["enabled"] is False
+    check_zoom(app, session)
     back = ui_request(app, session, "catalog", "", "movie", "1", "previous", "1")
     assert poster_rows(back) == cards
     assert requests["/tmdb/movie/now_playing?language=en-US&page=1"] == 1
@@ -1467,6 +1474,7 @@ def main(offline, package_path):
         assert {"⌘[", "⌘]"}.isdisjoint(browse_shortcuts)
         assert browse_shortcuts["⌘K"] == ui["movieFeedPicker"]["events"][0]["action"]
         detail_shortcuts = {binding["shortcut"] for binding in ui["detail"]["shortcuts"]}
+        assert {"⌘-", "⌘+", "⌘=", "⌘⇧+", "⌘⇧=", "⌘0"} <= browse_shortcuts.keys() & detail_shortcuts
         assert detail_shortcuts.isdisjoint({"⌘[", "⎋", "⌘K"})
         assert {"⌘↑", "⌘↓"} <= detail_shortcuts
         for list_id in ("episodes", "streams"):
@@ -1555,6 +1563,15 @@ def main(offline, package_path):
         print("PASS workflow archive, plist, signed universal executable, and configuration")
         public = Alfred(packaged, temp / "public")
         assert pick(public.filter(), "Trending Movies")
+        launch = public.ui("init", "")
+        assert launch["variables"]["zoom"] == "3"
+        for step, expected in [("-1", "2"), ("-1", "1"), ("-1", "0"), ("reset", "3")]:
+            state = launch["variables"]
+            changed = public.ui("zoom-detail", state["session"], state["zoom"], step, "[]", "0", "movie", "[]")
+            launch = public.ui("init", "")
+            assert launch["variables"]["zoom"] == changed["variables"]["zoom"] == expected
+            assert launch["window"] == changed["window"]
+        print("PASS fresh maximum, saved smaller frames and persistent reset")
         if not offline:
             check_public(public)
 

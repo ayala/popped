@@ -31,7 +31,7 @@ struct BrowserZoom {
     var gridHeight: Int { rows * (cardHeight + Self.gridRowSlack) + (rows - 1) * Self.gridSpacing }
 
     private static let widths = [800, 900, 1000, 1120]
-    static let defaultIndex = 1
+    static let defaultIndex = widths.count - 1
 
     static func layout(at index: Int) -> BrowserZoom {
         let targetWidth = widths[index]
