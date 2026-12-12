@@ -55,7 +55,7 @@ def workflow():
         }, 255, 62),
     ]
     return {
-        "name": "Popped", "bundleid": BUNDLE, "version": "1.0.1", "category": "Entertainment",
+        "name": "Popped", "bundleid": BUNDLE, "version": "1.0.2", "category": "Entertainment",
         "description": "Browse movie and series posters, choose episodes, and play streams inside a native Alfred UI.",
         "createdby": "Emilio Ayala", "disabled": False, "readme": readme,
         "userconfigurationconfig": [
