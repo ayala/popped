@@ -21,7 +21,7 @@ PICKER_SURFACE = {"light": "#00000012", "dark": "#FFFFFF16"}
 PICKER_MENU_SURFACE = "#252525F2"
 PICKER_ROW_HEIGHT = 42
 CATEGORY_WIDTH = 210
-SEASON_ICON_OPACITY = 0.65
+SEASON_ICON_OPACITY = 1
 WINDOW_CONTENT_INSETS = dict.fromkeys(("top", "left", "bottom", "right"), 18)
 FOOTER_HEIGHT = 29
 FOOTER_LEGEND_INSET = 8
@@ -183,20 +183,24 @@ def picker_trigger(control, wrapper, prefix, title, action, shortcuts, **props):
         icon.update(image=category_image("film-season"), opacity=SEASON_ICON_OPACITY)
     content = view("border", [
         region(icon, "left", {"width": 18}, left=16, right=8),
-        region(picker_label(prefix + "Text", title), "centre"),
+        region(picker_label(prefix + "Text", title, **({"colour": "#FFFFFF"} if prefix == "season" else {})), "centre"),
         region(chevrons, "right", {"width": 11}, left=9, right=15),
     ])
     return view("stack", [content, button(control, "", action, bordered=False, **props)],
                 id=wrapper, background=PICKER_SURFACE, cornerradius=9, shortcuts=shortcuts)
 
 
-def category_highlight(mode):
+def category_highlight(mode, stock_macos=False):
     ids = {}
     for value, _, asset in CATEGORIES:
         selected = value == mode
         ids[f"categoryRow-{value}"] = {"background": "#FFFFFF" if selected else None}
-        ids[f"categoryLabel-{value}"] = {"colour": "#000000" if selected else "#F4F4F4"}
-        ids[f"categoryIcon-{value}"] = {"image": category_image(asset, selected)}
+        ids[f"categoryLabel-{value}"] = {"colour": "#000000" if selected else
+                                         ("{var:browseMenuText}" if stock_macos else "#F4F4F4")}
+        icon = category_image(asset, selected)
+        if stock_macos and not selected:
+            icon["src"] = asset + "{var:categoryMenuIconSuffix}.svg"
+        ids[f"categoryIcon-{value}"] = {"image": icon}
     ids[f"categoryPick-{mode}"] = {"focus": True}
     return ids
 
@@ -205,7 +209,7 @@ def category_action(ids):
     return {"type": "json", "src": {"update": {"ids": ids, "relayout": False}}}
 
 
-def category_dropdown():
+def category_dropdown(stock_macos=False):
     dismiss = category_action({"categoryOverlay": {"hidden": True}, "category": {"focus": True}})
     rows = []
     for index, (mode, name, asset) in enumerate(CATEGORIES):
@@ -213,7 +217,7 @@ def category_dropdown():
 
         def move(target):
             choice = CATEGORIES[target][0]
-            highlight = category_action(category_highlight(choice))
+            highlight = category_action(category_highlight(choice, stock_macos))
             highlight["variables"] = {"activeCategoryChoice": choice}
             return [highlight, list_tap(choice, mode)] if choice != mode else highlight
 
@@ -283,7 +287,7 @@ def movie_feed_dropdown():
     return view("stack", [outside, panel], id="movieFeedOverlay", hidden=True)
 
 
-def keyboard_actions():
+def keyboard_actions(stock_macos=False):
     # Let AppKit continue serving its accessibility tree while the helper asks for the caret.
     return {
         "emptySearchRight": shortcut("→", focus("category")),
@@ -292,7 +296,7 @@ def keyboard_actions():
         "feedChoices": {"movie": feed_rows(MOVIE_FEEDS), "series": feed_rows(SERIES_FEEDS)},
         "browseKeys": BROWSE_KEYS.format(lists=""),
         "browseKeysWithLists": BROWSE_KEYS.format(lists="   ·   ⌘K Lists"),
-        "categorySelections": {mode: category_highlight(mode) for mode, _, _ in CATEGORIES},
+        "categorySelections": {mode: category_highlight(mode, stock_macos) for mode, _, _ in CATEGORIES},
     }
 
 
@@ -348,7 +352,7 @@ def history_controls():
     return button("manageHistory", "Manage History", action)
 
 
-def browser():
+def browser(stock_macos=False):
     search = {
         "type": "textfield", "id": "search", "focus": True, "font": {"size": 17},
         "bordered": False, "focusring": False, "placeholder": "",
@@ -358,7 +362,7 @@ def browser():
                                       *browse_request()])],
     }
     loupe = {"type": "imageview", "id": "searchIcon", "resize": "centre",
-             "image": {"type": "file", "src": "search.svg", "size": {"width": 21}}}
+             "image": {"type": "file", "src": "search.png", "size": {"width": 21}}}
     search_contents = view("border", [
         region(loupe, "left", {"width": 27}),
         region(view("stack", [search], id="rightBoundary"), "centre", left=10),
@@ -387,7 +391,7 @@ def browser():
         region(feed_picker, "right", {"width": 22}),
     ], id="sectionHeading")
     section = view("border", [
-        region(section_heading, "left", {"width": 195}, top=3, left=5),
+        region(section_heading, "left", {"width": 195}, top=3, left=7),
         region(view("border", [
             region(label("posterCaption", size=13, secondary=True), "left", {"width": 1}),
             region(label("posterCaptionDetail", size=13, secondary=True, opacity=0.48), "centre", left=6),
@@ -406,11 +410,12 @@ def browser():
     ], id="paging", spacing=5)
     legend = label("browseKeys", BROWSE_KEYS.format(lists=""), size=12, opacity=0.80,
                    constraints={"position": "centre", "stretch": "horizontal"})
-    standard_footer = view("stack", [legend], id="standardBrowseFooter")
+    standard_footer = view("stack", [legend], id="standardBrowseFooter",
+                           constraints={"insets": {"left": FOOTER_LEGEND_INSET}})
     history_footer = view("border", [region(history_controls(), "left", right=5),
                                     region(view("stack", [{**legend, "id": "historyBrowseKeys"}]), "centre", left=8)],
                           id="historyBrowseFooter", hidden=True)
-    footer = view("border", [region(view("stack", [standard_footer, history_footer]), "centre", left=FOOTER_LEGEND_INSET),
+    footer = view("border", [region(view("stack", [standard_footer, history_footer]), "centre"),
                              region(paging, "right")])
     keys = [shortcut("⌘L", focus("search")), shortcut("⌘F", focus("search")), shortcut("⌘K", feed_menu),
             shortcut("⌘↑", browse_category_step("-1")), shortcut("⌘↓", browse_category_step("1")),
@@ -421,13 +426,14 @@ def browser():
         region(poster_grid(), "centre", top=8, bottom=7),
         region(footer, "bottom", {"height": FOOTER_HEIGHT}),
     ])
-    return view("stack", [content, category_dropdown(), movie_feed_dropdown()], id="browser",
+    return view("stack", [content, category_dropdown(stock_macos), movie_feed_dropdown()], id="browser",
                 constraints={"insets": WINDOW_CONTENT_INSETS}, shortcuts=keys)
 
 
 def season_picker(focus_episodes):
-    open_menu = session_script("season-menu", "{var:seasons}", "{var:seasonNumber}", "{var:zoom}", "{var:episodeStillPath}")
-    dismiss = session_script("series-focus", "season", "{var:detailMode}")
+    open_menu = session_script("season-menu", "{var:seasons}", "{var:seasonNumber}", "{var:zoom}",
+                               "{var:episodeStillPath}", "{var:detailLayer}")
+    dismiss = session_script("series-focus", "season", "{var:detailMode}", "{var:detailLayer}")
     select = [focus_episodes, *request("season", "{var:card}", "{value:seasonChoices.selected.number}",
                                       "{var:seasonNumber}")]
     trigger = picker_trigger("season", "seasonControl", "season", "Season", open_menu, [
@@ -440,24 +446,23 @@ def season_picker(focus_episodes):
             "image": season_icon, "opacity": SEASON_ICON_OPACITY}
     choice = view("border", [
         region(icon, "left", {"width": 18}, left=11, right=8),
-        region(picker_label("seasonChoiceText", colour="#F4F4F4"), "centre", right=8),
+        region(picker_label("seasonChoiceText", colour="#FFFFFF"), "centre", right=8),
     ], id="seasonChoice", cornerradius=7)
     choices = dataview("seasonChoices", choice, PICKER_ROW_HEIGHT, spacing=3,
                        events=[event("actioned", select),
                                event("changed", track_list_selection("activeSeasonChoice", "{value:self.selected.number}"))],
                        accessibility={"label": "Available seasons"})
-    choices["cell"]["init"].update({"seasonChoiceText.colour": "#F4F4F4",
+    choices["cell"]["init"].update({"seasonChoiceText.colour": "#FFFFFF",
                                     "seasonChoiceIcon.image": season_icon})
-    choices["cell"]["selected"] = {"seasonChoice.background": "#FFFFFF30"}
+    choices["cell"]["selected"] = {"seasonChoice.background": "#292B2B55"}
     choices["constraints"] = {"region": "left", "size": {"width": 202}}
     # The native data view reserves 17 points for its vertical scrollbar.
     # Clip that strip while keeping the full row and its scrolling behavior.
     choices_clip = view("border", [choices], cliptobounds=True,
                         constraints={"insets": dict.fromkeys(("top", "left", "bottom", "right"), 5)})
     menu_frost = {"type": "imageview", "id": "seasonMenuFrost", "resize": "fit", "cornerradius": 9,
-                  "background": PICKER_MENU_SURFACE}
-    menu_glaze = view("stack", [], background="#FFFFFF17")
-    panel = view("stack", [menu_frost, menu_glaze, choices_clip], id="seasonMenu", cornerradius=10,
+                  "background": "#696863"}
+    panel = view("stack", [menu_frost, choices_clip], id="seasonMenu", cornerradius=10,
                  cliptobounds=True,
                  constraints={"position": "topright", "size": {"width": 195, "height": 97},
                               "insets": {"top": 55}},
@@ -498,8 +503,8 @@ def detail():
         session_script("load", "episode", *selected_episode, background=True),
     ]
     open_streams = request("open-streams", *selected_episode)
-    focus_season = session_script("series-focus", "season", "{var:detailMode}")
-    focus_episodes = session_script("series-focus", "episodes", "{var:detailMode}")
+    focus_season = session_script("series-focus", "season", "{var:detailMode}", "{var:detailLayer}")
+    focus_episodes = session_script("series-focus", "episodes", "{var:detailMode}", "{var:detailLayer}")
     episode_up = session_script("episode-up", "{value:episodes.selected.first}")
     episode_labels = view("border", [
         region(label("episodeName", size=14, weight="semibold"), "top", {"height": 20}, right=13, left=1),
@@ -733,7 +738,8 @@ def detail():
                          cornerradius=20, cliptobounds=True)
     back_icon = {"type": "imageview", "id": "backIcon", "resize": "centre",
                  "image": {"type": "file", "src": "back-chevron.svg", "size": {"width": 10}}}
-    back_button = view("stack", [back_icon], id="detailBack", focusable=False, vetomovablebybackground=True,
+    back_frost = image("detailBackFrost", resize="stretch", background=None, cornerradius=9)
+    back_button = view("stack", [back_frost, back_icon], id="detailBack", focusable=False, vetomovablebybackground=True,
                        background=PICKER_SURFACE, cornerradius=9, events=[event("mousedown", back)],
                        accessibility={"label": "Back to poster grid"}, tooltip="Return to the poster grid")
     back_button["constraints"] = {"position": "topleft", "size": {"width": 42, "height": 42}, "insets": {"top": 8}}
@@ -752,7 +758,7 @@ def detail():
         region(right, "centre"),
     ], id="detailBody", constraints={"insets": WINDOW_CONTENT_INSETS})
     season_overlay["constraints"] = {"insets": WINDOW_CONTENT_INSETS}
-    return view("stack", [movie_surface, body, back_button, season_overlay], id="detail", hidden=True,
+    return view("stack", [movie_surface, body, back_button, season_overlay], id="detail", hidden=True, background="#343435", appearance="dark",
         shortcuts=[shortcut("⌘M", mark),
                    shortcut("⌘L", session_script("back-to-search", "{var:gridCount}", "{var:gridIndex}")),
                    shortcut("⌘T", session_script("movie-trailer", "{var:card}", background=True)),
@@ -761,10 +767,12 @@ def detail():
                                                          "{var:cards}", "{var:gridIndex}", "{var:detailMode}",
                                                          "{var:seasons}", "{var:movieLogoAspect}",
                                                          "{var:episodeStillPath}", "{var:seasonOpen}",
-                                                         "{var:episodeCount}", "{var:requestedEpisode}", "{var:card}"))])
+                                                         "{var:episodeCount}", "{var:requestedEpisode}", "{var:card}",
+                                                         "{var:detailLayer}", "{var:activeSeasonChoice}",
+                                                         "{var:category}", "{value:search.text}"))])
 
 
-def ui_definition(bundle):
+def ui_definition(bundle, stock_macos=False):
     return {
         "bundleid": bundle,
         "variablesconfig": {
@@ -779,7 +787,7 @@ def ui_definition(bundle):
             "title": "Popped", "size": {"width": 936, "height": 590}, "padding": 0,
             "blur": True, "borderless": True, "cornerradius": 20, "titlebarappearstransparent": True,
             "movablebybackground": True,
-            "root": view("stack", [browser(), detail()], id="root", background=None,
+            "root": view("stack", [browser(stock_macos), detail()], id="root", background=None,
                          events=[event("preload", script("init", "{var:query}")),
                                  event("launched", [
                                      *browse_request("launch"),

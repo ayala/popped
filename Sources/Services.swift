@@ -44,7 +44,7 @@ struct Settings {
         player = env["media_player"]?.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty ?? "IINA"
         alternatePlayer = (env["alternate_player"] ?? "VLC").trimmingCharacters(in: .whitespacesAndNewlines)
         tmdbToken = env["tmdb_read_token"]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        searchIcon = env["search_icon"] == "kernel" ? "search-kernel.png" : "search.svg"
+        searchIcon = env["search_icon"] == "kernel" ? "search-kernel.png" : "search.png"
         selectionSoundEnabled = env["selection_sound"] == "on"
         defaultMediaType = MediaType(rawValue: env["default_media_type"] ?? "") ?? .movie
         dataDirectory = path("alfred_workflow_data", fallback: "Library/Application Support/Alfred/Workflow Data")

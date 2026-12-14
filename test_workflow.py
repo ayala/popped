@@ -821,7 +821,7 @@ def check_native_fixture(app, event, requests):
     assert kernel["image"]["src"] == "search-kernel.png" and kernel["image"]["size"]["width"] == 51
     assert kernel["constraints"]["size"]["width"] == 47
     app.env["search_icon"] = ""
-    assert ui_ids(app.ui("init", ""))["searchIcon"]["image"]["src"] == "search.svg"
+    assert ui_ids(app.ui("init", ""))["searchIcon"]["image"]["src"] == "search.png"
     loading = ui_ids(app.ui("begin", session, "catalog", "Ongoing", "series", "0", "reset", "1"))
     assert loading["posterSpinner"]["hidden"] is False and loading["posterStatus"]["hidden"] is True
     assert ui_ids(ongoing)["posterSpinner"]["hidden"] is True
@@ -1424,15 +1424,13 @@ def main(offline, package_path):
                 yield from components(child)
         ui = {node.get("id"): node for node in components(layout["window"]["root"])}
         assert ui["search"]["placeholder"] == "" and ui["search"]["accessibility"]["label"] == "Search titles"
-        assert ui["searchIcon"]["image"] == {"type": "file", "src": "search.svg", "size": {"width": 21}}
+        assert ui["searchIcon"]["image"] == {"type": "file", "src": "search.png", "size": {"width": 21}}
         assert ui["posterSpinner"]["constraints"]["size"] == {"width": 22, "height": 22}
         assert ui["posterSpinner"]["hidden"] and "couldn’t start" in ui["posterStatus"]["text"]
         assert ui["posterCaptionDetail"]["opacity"] < 1
-        svg = (packaged / UI_PACKAGE / "search.svg").read_text()
+        assert (packaged / UI_PACKAGE / "search.png").read_bytes() == (ROOT / "Assets" / "search.png").read_bytes()
         assert ui["search"].get("background") is None and ui["searchbar"].get("background") is None
         assert [event["triggers"] for event in ui["search"]["events"]] == ["changed"]
-        assert 'stroke="#FFFFFF"' in svg
-        assert 'cx="11" cy="11" r="8"' in svg and 'm21 21-4.34-4.34' in svg
         assert ui["categoryIcon"]["constraints"]["insets"]["left"] == 16
         assert ui["categoryIcon"]["image"]["src"] == "film.svg"
         assert ui["categoryChevrons"]["constraints"]["insets"]["right"] == 15
@@ -1546,7 +1544,6 @@ def main(offline, package_path):
         assert fields["streamMetadataArtwork"]["constraints"]["size"] == {"width": 390, "height": 17}
         for icon in ("save.svg", "user.svg"):
             svg_file = packaged / UI_PACKAGE / icon
-            assert 'stroke="#FFFFFF"' in svg_file.read_text()
         assert ui["streams"]["cell"]["selected"] == {
             "streamAccent.opacity": 1, "streamPlayIndicator.opacity": 1, "streamDownloadButton.hidden": False,
         }

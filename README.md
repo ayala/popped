@@ -2,24 +2,20 @@
 
 # Popped for Alfred 6
 
-Popped is a **keyboard-first movie and TV browser for Alfred 6**. Browse posters, pick an episode, and open a stream in your preferred player. Popped supports [Stremio-compatible add-ons](https://stremio.zendesk.com/hc/en-us/articles/115003378251-What-is-Stremio) and [native Nuvio plugins](https://nuvio.wiki/integrations/plugins).
+Popped is a **keyboard-first movie and TV browser for Alfred 6**. Browse posters, pick an episode, and open a stream in your preferred player. For playback, use a Stremio-compatible add-on URL, including one you already use in Nuvio’s Addons screen.
 
 ## Install and configure
 
-1. Download [**Popped.alfredworkflow**](https://github.com/ayala/popped/releases/latest/download/Popped.alfredworkflow) and open it to install Popped in Alfred. It requires Alfred 6 with Powerpack on macOS 13 or later and runs on Apple silicon and Intel Macs.
+1. Download [**Popped.alfredworkflow**](https://github.com/ayala/popped/releases/latest/download/Popped.alfredworkflow) and open it to install Popped in Alfred. It requires Alfred 6 with Powerpack on macOS 13 or later. The workflow uses scripting tools built into macOS and requires no Xcode, Command Line Tools, or Nuvio install.
 2. In **Alfred → Workflows → Popped → Configure Workflow**, enter your key or read access token in the required **TMDB API Key** field. TMDB supplies textless portraits for Details and browse lists like Now Playing, Popular, and Top Rated. [TMDB API settings](https://www.themoviedb.org/settings/api)
 3. For playback, enter your configured add-on URL in **Stremio Add-on Manifest**. The same link works if you got it from Nuvio’s Add-ons section. Use an add-on that provides direct HTTP(S) links to titles you have access to. Alfred saves configured values in its workflow preferences, so keep those settings private.
-4. Type **popped** in Alfred and press **Return**. The default player is IINA and the alternate is VLC. Configure either with its app name or an absolute path to its `.app`.
+4. Type **popped** in Alfred and press **Return**. The default player is IINA and the alternate is VLC. You can enter the name or path of a player you already have installed. QuickTime Player works with formats it supports.
 5. **Start In** in Alfred’s workflow configuration selects Movies or Series at launch. Movies is the default. A `movie:` or `series:` search prefix overrides it for that launch.
 6. To use the kernel icon in the search field, set **Search field icon** to **Kernel**.
 
 Popped 1.0 has a new workflow identifier. If you’re switching from an earlier build, copy your configuration to the new workflow and disable the earlier one so Alfred only shows one Popped result. Watch history stays with the earlier workflow’s data folder.
 
-### Optional native Nuvio plugins
-
-If you use native plugins, enter the plugin repository URL in **Nuvio Repository**. **Nuvio Provider IDs** lets you pick providers, and **Nuvio Provider Hosts** is for any additional HTTPS hosts they need. The All-in-One Torrentio plugin can use the **Real-Debrid API Key** field.
-
-You can configure an add-on and a native plugin together. Their playable links appear in the same Sources list with provider labels.
+If you installed Popped 1.0 or later, import this release over your current workflow to keep your settings and watch history. Native Nuvio plugin repositories are outside the add-on URL workflow.
 
 ## Use
 
@@ -59,11 +55,11 @@ The Movies list picker offers Trending Movies, Now Playing, Popular, Top Rated, 
 
 #### Window
 
-Popped starts at the largest zoom step that fits your screen and remembers your last size.
+Popped remembers your last size.
 
 <kbd>⌘ +</kbd> or <kbd>⌘ =</kbd> Zoom in<br>
 <kbd>⌘ −</kbd> Zoom out<br>
-<kbd>⌘ 0</kbd> Restore the largest zoom step
+<kbd>⌘ 0</kbd> Restore the default window size
 
 ## Artwork and playback
 
@@ -74,3 +70,7 @@ Movie details use a 2:3 TMDB poster tagged with no language and load the title l
 Series previews use Cinemeta’s episode still when available. If it cannot be loaded, Popped can use the matching TMDB still with your configured read token. Episodes without an available image show a placeholder.
 
 This product uses the TMDB API but is not endorsed or certified by [TMDB](https://developer.themoviedb.org/docs/faq)
+
+## Build from source
+
+Run `python3 build.py` on a Mac with the Apple Command Line Tools to package the release. These tools are needed to generate artwork during packaging. The finished workflow runs with the tools built into macOS.

@@ -4,8 +4,11 @@
 body { margin:0; background:@COLOR@; color:#ffffffe8; font-family:-apple-system,sans-serif; }
 #poster { position:absolute; inset:0 0 auto; height:150vw;
     background-image:url("@POSTER@"); background-position:center top; background-size:100% 100%; background-repeat:no-repeat }
+#poster.fade-poster { animation: poster-appear 200ms ease-out; }
+@keyframes poster-appear { from { opacity: .44; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { #poster.fade-poster { animation: none; } }
 #summary { position:absolute; bottom:calc(@HEIGHT@px + 24px); left:19px; color:#ffffffa8; font-size:11px; font-weight:600 }
-#list { position:absolute; inset:auto 17px 14px 14px; height:@HEIGHT@px; overflow:auto; padding-right:10px; outline:none; scroll-snap-type:y proximity }
+#list { position:absolute; inset:auto 7px 14px 14px; height:@HEIGHT@px; overflow:auto; padding-right:8px; outline:none; scroll-snap-type:y proximity }
 .episode { position:relative; height:53px; margin-bottom:3px; padding:8px 9px 8px 10px; border-radius:8px;
     font-weight:650; font-size:14px; line-height:20px; text-overflow:ellipsis; overflow:hidden; white-space:nowrap; scroll-snap-align:start }
 .episode:last-child { margin-bottom:0 }
@@ -26,9 +29,9 @@ body { margin:0; background:@COLOR@; color:#ffffffe8; font-family:-apple-system,
 #menu { position:fixed; margin:0; background:#292929; border:1px solid #ffffff44; border-radius:7px; padding:4px; z-index:1 }
 #menu button { display:block; padding:7px 12px; width:100%; border:none; background:transparent; color:white; text-align:left }
 #menu button:hover,#menu button:focus { background:#ffffff2b }
-::-webkit-scrollbar { width:10px }
-::-webkit-scrollbar-thumb { background:#ffffff88; border-radius:8px }
-::-webkit-scrollbar-track { background:#ffffff0a; border-radius:8px }
+#list::-webkit-scrollbar { width:8px }
+#list::-webkit-scrollbar-thumb { background:#ffffff88; border-radius:8px }
+#list::-webkit-scrollbar-track { background:#ffffff0a; border-radius:8px }
 </style>
 <div id="poster"></div><div id="summary">@COUNT@</div>
 <div id="list" role="listbox" aria-label="Episodes in this season" tabindex="0">@ROWS@</div>
@@ -42,8 +45,25 @@ const menu = document.querySelector('#menu');
 const rows = Array.from(list.children);
 let selected = -1;
 let revision = 0;
+let pendingPreview = 0;
+const previewDelay = Number('@DEBOUNCE@') || 0;
+const sound = '@SOUND@';
+const tick = sound.startsWith('data:audio/') ? new Audio(sound) : null;
 function report(command) {
+    clearTimeout(pendingPreview);
     history.replaceState({}, '', '#' + command + '/' + selected + '/' + (++revision));
+}
+function reportSelection() {
+    if (tick) {
+        tick.currentTime = 0;
+        tick.play().catch(() => {});
+    }
+    if (!previewDelay) {
+        report('select');
+        return;
+    }
+    clearTimeout(pendingPreview);
+    pendingPreview = setTimeout(() => report('select'), previewDelay);
 }
 function select(index, reveal, notify = true) {
     if (index < 0 || index >= rows.length || selected === index) return;
@@ -53,7 +73,7 @@ function select(index, reveal, notify = true) {
     row.setAttribute('aria-selected', 'true');
     list.setAttribute('aria-activedescendant', row.id);
     if (reveal) row.scrollIntoView({block:'nearest'});
-    if (notify) report('select');
+    if (notify) reportSelection();
 }
 list.addEventListener('keydown', event => {
     if (event.metaKey || event.altKey || event.ctrlKey) return;
@@ -127,6 +147,7 @@ Promise.all([decodeImage('@POSTER@').catch(() => {}), prepareFrost]).then(([, fr
     const ready = () => {
         if (announced) return;
         announced = true;
+        if ('@ARTFADE@' === 'fade-poster') document.querySelector('#poster').classList.add('fade-poster');
         report('ready');
     };
     requestAnimationFrame(() => requestAnimationFrame(ready));
